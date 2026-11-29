@@ -13,10 +13,17 @@ function chooseStockWarehouse($orgs,$companyId,$warehouseId,$label) {
     if(count($matches)!==1) reject('stock-warehouse',422);
     return $matches[0];
 }
+function stockCredentials() {
+    $serviceKey = trim((string)getenv('SABY_SERVICE_KEY'));
+    if ($serviceKey !== '') return ['secret_key' => $serviceKey];
+
+    $clientId = trim((string)getenv('SABY_APP_CLIENT_ID'));
+    $appSecret = trim((string)getenv('SABY_APP_SECRET'));
+    if ($clientId === '' || $appSecret === '') reject('stock-auth',422);
+    return ['app_client_id' => $clientId, 'app_secret' => $appSecret];
+}
 function exportBalances(){
-    $secret=trim((string)getenv('SABY_SERVICE_KEY'));
-    if($secret==='')reject('stock-auth',422);
-    $source=new SabyStockSource($secret);
+    $source=new SabyStockSource(stockCredentials());
     [$org,$warehouse]=chooseStockWarehouse($source->organizations(),(string)getenv('SABY_COMPANY_ID'),(string)getenv('SABY_WAREHOUSE_ID'),getenv('SABY_WAREHOUSE_NAME')?:'табак');
     $items=$source->inventory($org,$warehouse['id']);
     return ['warehouse'=>$warehouse['name'],'items'=>$items,'updatedAt'=>time()];

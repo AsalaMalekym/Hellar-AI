@@ -23,9 +23,9 @@ jobs:
       - name: Check whether the stock export is connected
         id: source
         env:
-          SABY_SERVICE_KEY: ${{ secrets.SHISHKA_SABY_SERVICE_KEY }}
+          HAS_STOCK_AUTH: ${{ secrets.SHISHKA_SABY_SERVICE_KEY != '' || (secrets.SHISHKA_SABY_APP_CLIENT_ID != '' && secrets.SHISHKA_SABY_APP_SECRET != '') }}
         run: |
-          if [[ -n "$SABY_SERVICE_KEY" ]]; then
+          if [[ "$HAS_STOCK_AUTH" == "true" ]]; then
             echo "ready=yes" >> "$GITHUB_OUTPUT"
           else
             echo "Waiting for the restricted Saby integration credential." >> "$GITHUB_STEP_SUMMARY"
@@ -38,6 +38,8 @@ jobs:
         if: steps.source.outputs.ready == 'yes'
         env:
           SABY_SERVICE_KEY: ${{ secrets.SHISHKA_SABY_SERVICE_KEY }}
+          SABY_APP_CLIENT_ID: ${{ secrets.SHISHKA_SABY_APP_CLIENT_ID }}
+          SABY_APP_SECRET: ${{ secrets.SHISHKA_SABY_APP_SECRET }}
           SABY_COMPANY_ID: ${{ vars.SHISHKA_SABY_COMPANY_ID }}
           SABY_WAREHOUSE_ID: ${{ vars.SHISHKA_SABY_WAREHOUSE_ID }}
           SABY_WAREHOUSE_NAME: ${{ vars.SHISHKA_SABY_WAREHOUSE_NAME }}

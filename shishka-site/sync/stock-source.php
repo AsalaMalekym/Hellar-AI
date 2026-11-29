@@ -22,14 +22,15 @@ function stockHttp($url,$headers,$payload=null) {
     return $data;
 }
 final class SabyStockSource {
-    private $secret,$token,$http;
+    private $credentials,$token,$http;
     function __construct($secret,$token='', $http='stockHttp') {
-        $this->secret=$secret; $this->token=$token; $this->http=$http;
+        $this->credentials=is_array($secret)?$secret:['secret_key'=>$secret];
+        $this->token=$token; $this->http=$http;
     }
     function token(){return $this->token;}
     private function authorize(){
-        $r=($this->http)('https://online.sbis.ru/oauth/service/',['Content-Type: application/json','Accept: application/json'],['secret_key'=>$this->secret]);
-        $token=$r['token']??'';
+        $r=($this->http)('https://online.sbis.ru/oauth/service/',['Content-Type: application/json','Accept: application/json'],$this->credentials);
+        $token=$r['token']??$r['access_token']??'';
         if (!is_string($token)||$token===''||preg_match('/[\x00-\x20\x7f]/',$token)) reject('stock-auth',422);
         $this->token=$token;
     }
