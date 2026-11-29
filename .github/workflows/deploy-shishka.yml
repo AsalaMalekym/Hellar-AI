@@ -49,22 +49,7 @@ jobs:
           subdomain=$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$account_url" | jq -er '.result.subdomain | select(test("^[a-z0-9-]+$"))')
           health_url="https://shishka-site.$subdomain.workers.dev/health"
           curl --fail --silent --show-error --retry 7 --retry-all-errors --retry-delay 4 "$health_url" | jq -e '.service == "shishka-site" and .status == "ok"'
-          echo "$health_url" > worker-url.txt
           echo "$health_url" >> "$GITHUB_STEP_SUMMARY"
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Configure shishka.shop
-        run: node connect-domain.mjs
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Save public connection details
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: shishka-connection
-          path: |
-            shishka-site/worker-url.txt
-            shishka-site/domain-status.json
-          if-no-files-found: ignore
