@@ -26,13 +26,13 @@
 <div class="wallet-grid">
 <article class="balance-card"><div class="balance-content">
 <div class="balance-label"><i data-ai="wallet"></i><span data-t>Баланс</span></div>
-<p class="balance-value" id="balance">—</p>
+<a class="balance-link" id="balance-link" href="#operations" aria-label="История операций"><span class="balance-value" id="balance">—</span></a>
 <p class="balance-secondary" id="balance-note"></p>
 <button class="acc-btn primary" id="topup-button"><i data-ai="plus"></i><span data-t>Пополнить</span></button>
 </div></article>
 <article class="box methods"><div class="box-heading"><h2 data-t>Способ оплаты</h2><i data-ai="payment"></i></div><div id="methods-list"></div></article>
 </div>
-<article class="box history"><div class="box-heading"><h2 data-t>История операций</h2><button id="refresh" class="icon-btn" aria-label="Обновить"><i data-ai="refresh"></i></button></div><div id="history" aria-live="polite"></div></article>
+<article class="box history" id="operations" tabindex="-1"><div class="box-heading"><h2 data-t>История операций</h2><button id="refresh" class="icon-btn" aria-label="Обновить"><i data-ai="refresh"></i></button></div><div id="history" aria-live="polite"></div></article>
 </section>
 <section id="panel-settings" hidden><div class="settings-grid"><article class="box"><div class="box-heading"><h2 data-t>Оформление</h2><i data-ai="sun"></i></div><p class="field-caption" data-t>Тема сайта</p><div class="theme-options">
 <button data-theme-pick="dark"><i data-ai="moon"></i><span data-t>Тёмная</span></button>

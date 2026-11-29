@@ -78,7 +78,7 @@ function value($data,$key,$max=180) {
     if (!is_string($v) || strlen($v)>$max || preg_match('/[\x00-\x1F\x7F]/u',$v)) reject('invalid');
     return trim($v);
 }
-function languages() {return ['ru','en','de','fr','es','it','pt','tr','ar','zh','ja','ko','hi'];}
+function languages() {return ['ru','en','de','fr','es','it','pt','tr','ar','zh','ja','ko','hi','bn','ur','id','vi','fa','uk'];}
 function preferences($data) {
     $theme=value($data,'theme'); $lang=value($data,'lang'); $currency=value($data,'currency');
     if (!in_array($theme,['dark','light','system'],true) || !in_array($lang,languages(),true) || !isset(rates()['rates'][$currency])) reject('invalid');

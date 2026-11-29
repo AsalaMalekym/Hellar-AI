@@ -36,11 +36,18 @@
   const errors={offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
   function notice(key,inSheet=false){const el=$(inSheet?'sheet-error':'feedback');el.textContent=key?t(key):'';el.hidden=!key;}
   function showError(e){notice(errors[e.message]||errors.offline,sheet.open);}
-  async function api(action,data,query='') {
+  async function api(action,data,query='',retry=true) {
     const options={credentials:'same-origin',cache:'no-store'};
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}
     const res=await fetch('api/index.php?action='+action+query,options);
     const json=await res.json().catch(()=>{throw Error('offline');});
+    if(retry && (json.error==='csrf'||(json.error==='login'&&user)) && action!=='state') {
+      const former=user?.id||null;
+      const state=await api('state',undefined,'',false);
+      user=state.user;csrf=state.csrf;methods=state.methods;connected=true;
+      if((user?.id||null)!==former){wallet=null;render();throw Error('login');}
+      if(json.error==='csrf')return api(action,data,query,false);
+    }
     if(!res.ok||json.error) throw Error(json.error||'offline');
     return json;
   }
@@ -171,6 +178,7 @@
       if(order.url) location.assign(order.url);else {sheet.close();await loadWallet();}
     });
   }
+  $('balance-link').onclick=e=>{if(!user){e.preventDefault();auth();}};
   $('topup-button').onclick=()=>topup(); $('methods-list').onclick=e=>{const item=e.target.closest('[data-method]');if(item)topup(item.dataset.method);};
   $('refresh').onclick=guarded($('refresh'),async()=>{if(wallet){const pending=wallet.orders.filter(o=>o.status==='pending').slice(0,5);for(const o of pending)await api('check',{id:o.id});}await loadWallet();});
   $('history').onclick=e=>{const b=e.target.closest('[data-check]');if(b)guarded(b,async()=>{await api('check',{id:b.dataset.check});await loadWallet();})(e);};

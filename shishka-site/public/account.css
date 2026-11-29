@@ -38,3 +38,5 @@ html[data-theme=light] .account-page{--soft:#f3ece2;--field:#fcfaf6;--accent:#d8
 @media(max-width:700px){.account-frame{padding:34px 0 45px}.wallet-grid,.settings-grid{grid-template-columns:1fr}.wallet-grid,.settings-grid{gap:13px}.account-tabs{gap:19px;margin:23px 0 18px}.account-tabs a{font-size:.89rem}.balance-card{min-height:222px}.box{padding:19px}.profile-pill{gap:6px;padding:8px 11px}.page-heading{align-items:flex-end}.page-heading h1{font-size:clamp(2.8rem,10.6vw,4.1rem)}.methods .box-heading{margin-bottom:8px}.history{margin-top:13px}.date-band{align-items:center}.sheet-body{padding:22px}.date-band .subtle{max-width:150px}.account-page .box-heading{flex-wrap:wrap}.page-heading .eyebrow{font-size:.7rem}.provider-note{max-width:43%}}
 .backhome{margin-inline-start:10px}.navcontacts .social [data-ai],.navcontacts .tel [data-ai]{width:17px;height:17px}
 @media(max-width:400px){.account-page .backhome i{display:none}.account-page .navcontacts{gap:4px}.account-page .backhome{margin-inline-start:4px}}
+
+.balance-link{display:block;width:fit-content}.balance-link:hover{color:#fff}.balance-value{display:block}

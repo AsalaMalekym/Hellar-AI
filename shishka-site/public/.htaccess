@@ -1,5 +1,7 @@
 <IfModule mod_rewrite.c>
 RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.shishka\.shop(:[0-9]+)?$ [NC]
+RewriteRule ^ https://shishka.shop%{REQUEST_URI} [R=302,L]
 RewriteCond %{HTTP_HOST} ^(www\.)?shishka\.shop(:[0-9]+)?$ [NC]
 RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !^https$ [NC]

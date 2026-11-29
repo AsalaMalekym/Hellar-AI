@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const supported = ['ru','en','de','fr','es','it','pt','tr','ar','zh','ja','ko','hi'];
+  const supported = ['ru','en','de','fr','es','it','pt','tr','ar','zh','ja','ko','hi','bn','ur','id','vi','fa','uk'];
   const defaults = {theme:'dark',lang:'ru',currency:'RUB'};
   function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
   function write(key,value) { try { localStorage.setItem(key,JSON.stringify(value)); } catch {} }
@@ -31,12 +31,15 @@
       dictionary=localized[lang];
     }
     prefs.lang=lang; dictionaries=dictionary;
-    document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+    document.documentElement.lang=lang; document.documentElement.dir=['ar','ur','fa'].includes(lang)?'rtl':'ltr';
   }
   function t(key) { return dictionaries[key]??key; }
   function money(value,currency=prefs.currency) {
     if (!rates.rates[currency]) currency='RUB';
-    return new Intl.NumberFormat(prefs.lang,{style:'currency',currency,maximumFractionDigits:currency==='RUB'&&Number.isInteger(value)?0:2}).format(value/rates.rates[currency]);
+    const options={style:'currency',currency};
+    if(currency==='RUB'&&Number.isInteger(value)) options.maximumFractionDigits=0;
+    const formatted=new Intl.NumberFormat(prefs.lang,options).format(value/rates.rates[currency]);
+    return currency==='RUB'?formatted:'≈ '+formatted;
   }
   async function loadRates() {
     const base=await fetchJson('rates-fallback.json').catch(()=>null);
