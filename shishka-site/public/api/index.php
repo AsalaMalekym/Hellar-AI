@@ -47,6 +47,11 @@ try {
     }
     if ($method==='GET' && $action==='floor') result(floorAvailability($_GET,$u));
     if (!$u) reject('login',401);
+    if ($action==='stock' && $method==='GET') {
+        if (!(int)$u['admin']) reject('denied',403);
+        require __DIR__.'/stock.php';
+        result(stockStatus());
+    }
     if ($method==='POST' && $action==='reserve') result(saveBooking($p,$u));
     if ($method==='GET' && $action==='my-visits') result(myVisits($u));
     if ($method==='POST' && $action==='cancel-visit') {

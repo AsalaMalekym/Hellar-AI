@@ -40,3 +40,12 @@ html[data-theme=light] .account-page{--soft:#f3ece2;--field:#fcfaf6;--accent:#d8
 @media(max-width:400px){.account-page .backhome i{display:none}.account-page .navcontacts{gap:4px}.account-page .backhome{margin-inline-start:4px}}
 
 .balance-link{display:block;width:fit-content}.balance-link:hover{color:#fff}.balance-value{display:block}
+
+.stock-warehouse{color:var(--gold);margin-top:7px;font-size:1.02rem}
+.stock-meta{display:flex;gap:8px 28px;flex-wrap:wrap;color:var(--muted);font-size:.94rem}
+.stock-filters{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:24px 0 13px}.stock-filters label{width:min(100%,390px)}
+#stock-count{font-variant-numeric:tabular-nums}.stock-table{width:100%;border-collapse:collapse;font-size:1rem}
+.stock-table th,.stock-table td{text-align:start;padding:10px 6px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+.stock-table th{color:var(--muted);font-size:.9rem;font-weight:500}.stock-table .stock-qty{text-align:end;font-variant-numeric:tabular-nums}
+.stock-table .stock-group{background:var(--soft);color:var(--gold);font-size:.95rem;font-weight:600}.stock-table .stock-unit{width:15%}
+@media(max-width:480px){.stock-table td,.stock-table th{padding-inline:3px}.stock-filters{gap:8px}}

@@ -1,0 +1,46 @@
+name: Shishka warehouse balances
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'shishka-site/sync/**'
+      - '.github/workflows/shishka-stock.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shishka-stock
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: production
+    steps:
+      - name: Check whether the stock export is connected
+        id: source
+        env:
+          SABY_SERVICE_KEY: ${{ secrets.SHISHKA_SABY_SERVICE_KEY }}
+        run: |
+          if [[ -n "$SABY_SERVICE_KEY" ]]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "Waiting for the restricted Saby integration credential." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.ready == 'yes'
+        with:
+          persist-credentials: false
+      - name: Read and deliver warehouse balances
+        if: steps.source.outputs.ready == 'yes'
+        env:
+          SABY_SERVICE_KEY: ${{ secrets.SHISHKA_SABY_SERVICE_KEY }}
+          SABY_COMPANY_ID: ${{ vars.SHISHKA_SABY_COMPANY_ID }}
+          SABY_WAREHOUSE_ID: ${{ vars.SHISHKA_SABY_WAREHOUSE_ID }}
+          SABY_WAREHOUSE_NAME: ${{ vars.SHISHKA_SABY_WAREHOUSE_NAME }}
+          FTP_USER: ${{ secrets.SHISHKA_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.SHISHKA_FTP_PASSWORD }}
+        run: python3 shishka-site/sync/publish-stock.py

@@ -1,0 +1,66 @@
+"""Publish a sanitized balance snapshot over the site's existing private FTPS channel."""
+import ftplib
+import io
+import json
+import math
+import os
+import secrets
+import ssl
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PREFIX = b"<?php http_response_code(404); exit; __halt_compiler();\n"
+ERRORS = {"stock-auth", "stock-rights", "stock-format", "stock-warehouse", "stock-source"}
+
+def stock_data(raw):
+    warehouse = raw["warehouse"]
+    if not isinstance(warehouse, str) or not warehouse or not isinstance(raw["items"], list):
+        raise ValueError("stock-format")
+    items = []
+    for item in raw["items"]:
+        name, category, unit, qty = (item[k] for k in ("name", "category", "unit", "quantity"))
+        if not all(isinstance(s, str) for s in (name, category, unit)) or not name:
+            raise ValueError("stock-format")
+        if qty is not None and (type(qty) not in (int, float) or not math.isfinite(qty)):
+            raise ValueError("stock-format")
+        items.append({"name":name, "category":category, "unit":unit, "quantity":qty})
+    return {"warehouse":warehouse,"items":items,"updatedAt":int(raw["updatedAt"])}
+
+def publish(kind, payload):
+    data = PREFIX + json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    # The destination denies HTTP access. Even temporary files have a PHP refusal prefix.
+    with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
+        ftp.connect("server244.hosting.reg.ru", 21)
+        ftp.login(os.environ["FTP_USER"], os.environ["FTP_PASSWORD"])
+        ftp.prot_p()
+        ftp.cwd("api/stock-cache")
+        temporary = "stage-" + secrets.token_hex(16) + ".php"
+        try:
+            ftp.storbinary("STOR " + temporary, io.BytesIO(data))
+            ftp.rename(temporary, kind + ".php")
+        except Exception:
+            try: ftp.delete(temporary)
+            except ftplib.error_perm: pass
+            raise
+
+def main():
+    env = {k:v for k,v in os.environ.items() if k.startswith("SABY_") or k in ("PATH","LANG","LC_ALL")}
+    run = subprocess.run(["php", str(Path(__file__).with_name("export.php"))], capture_output=True, env=env)
+    try:
+        if run.returncode:
+            code = run.stderr.decode(errors="replace").strip()
+            raise ValueError(code if code in ERRORS else "stock-source")
+        snapshot = stock_data(json.loads(run.stdout))
+    except (KeyError, TypeError, ValueError) as error:
+        code = str(error) if str(error) in ERRORS else "stock-format"
+        publish("problem", {"error":code, "lastAttempt":int(time.time())})
+        print("Stock export:", code, file=sys.stderr)
+        return 1
+    publish("snapshot", snapshot)
+    print("Warehouse balances delivered.")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
