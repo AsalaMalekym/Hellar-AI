@@ -39,6 +39,9 @@ function db() {
         CREATE TABLE IF NOT EXISTS verification(id TEXT PRIMARY KEY,email TEXT NOT NULL,hash TEXT NOT NULL,expires INTEGER NOT NULL,sent INTEGER NOT NULL,tries INTEGER NOT NULL,session_key TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS verification_email ON verification(email,sent);
         CREATE TABLE IF NOT EXISTS stock_minimums(item_key TEXT PRIMARY KEY, minimum REAL NOT NULL CHECK(minimum>=0));
+        CREATE TABLE IF NOT EXISTS verification_sends(id TEXT PRIMARY KEY, recipient TEXT NOT NULL, sent INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS sends_recipient ON verification_sends(recipient,sent);
+        CREATE INDEX IF NOT EXISTS sends_expiry ON verification_sends(sent);
         CREATE TABLE IF NOT EXISTS claims(code TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id));
         CREATE TABLE IF NOT EXISTS attempts(k TEXT PRIMARY KEY, bucket INTEGER NOT NULL, n INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY, label TEXT NOT NULL, table_key TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL, note TEXT NOT NULL);

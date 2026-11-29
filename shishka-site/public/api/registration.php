@@ -31,10 +31,22 @@ function startRegistration($p) {
         query('DELETE FROM verification WHERE expires<?',[$now]);
         $recent=one('SELECT max(sent) AS sent,count(*) AS total FROM verification WHERE email=?',[$email]);
         if ((int)$recent['sent']>$now-60 || (int)$recent['total']>=5) reject('limit',429);
+        // The delivery window outlives the codes it limits, including superseded and consumed codes.
+        $recipient=hash('sha256',$email);
+        query('DELETE FROM verification_sends WHERE sent<=?',[$now-600]);
+        $sent=one('SELECT max(sent) AS latest,count(*) AS total FROM verification_sends WHERE recipient=?',[$recipient]);
+        if((int)$sent['latest']>$now-60 || (int)$sent['total']>=5)reject('limit',429);
+        query('INSERT INTO verification_sends(id,recipient,sent) VALUES(?,?,?)',[$id,$recipient,$now]);
         query('INSERT INTO verification(id,email,hash,expires,sent,tries,session_key) VALUES(?,?,?,?,?,0,?)',[$id,$email,password_hash($code,PASSWORD_DEFAULT),$now+600,$now,hash('sha256',$_SESSION['csrf'])]);
     });
     try { sendRegistrationCode($email,$code,$lang); }
-    catch (Throwable $e) { query('DELETE FROM verification WHERE id=?',[$id]); reject('mail',503); }
+    catch (Throwable $e) {
+        transaction(function()use($id){
+            query('DELETE FROM verification WHERE id=?',[$id]);
+            query('DELETE FROM verification_sends WHERE id=?',[$id]);
+        });
+        reject('mail',503);
+    }
     // A successful resend invalidates older codes for this browser and address.
     query('DELETE FROM verification WHERE email=? AND session_key=? AND id<>? AND sent<=?',[$email,hash('sha256',$_SESSION['csrf']),$id,$now]);
     return ['challenge'=>$id,'expiresIn'=>600,'resendIn'=>60];
