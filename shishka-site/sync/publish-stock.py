@@ -13,6 +13,7 @@ from pathlib import Path
 
 PREFIX = b"<?php http_response_code(404); exit; __halt_compiler();\n"
 ERRORS = {"stock-auth", "stock-rights", "stock-format", "stock-warehouse", "stock-source"}
+WAREHOUSE_ERRORS = {"stock-no-companies", "stock-no-warehouses", "stock-warehouse-not-found"}
 
 def stock_data(raw):
     warehouse = raw["warehouse"]
@@ -51,6 +52,9 @@ def main():
     try:
         if run.returncode:
             code = run.stderr.decode(errors="replace").strip()
+            if code in WAREHOUSE_ERRORS:
+                print("Saby warehouse selection:", code, file=sys.stderr)
+                code = "stock-warehouse"
             raise ValueError(code if code in ERRORS else "stock-source")
         snapshot = stock_data(json.loads(run.stdout))
     except (KeyError, TypeError, ValueError) as error:

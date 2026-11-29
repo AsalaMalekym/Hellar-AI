@@ -2,15 +2,20 @@
 declare(strict_types=1);
 require __DIR__.'/stock-source.php';
 function chooseStockWarehouse($orgs,$companyId,$warehouseId,$label) {
+    if (!$orgs) reject('stock-no-companies',422);
     $matches=[];
+    $hasWarehouses=false;
     foreach($orgs as $org){
         if($companyId!==''&&(string)$org['id']!==$companyId)continue;
         foreach($org['warehouses'] as $w){
+            $hasWarehouses=true;
             $match=$warehouseId!==''?(string)$w['id']===$warehouseId:preg_match('/^'.preg_quote($label,'/').'$/iu',trim($w['name']));
             if($match)$matches[]=[$org['id'],$w];
         }
     }
-    if(count($matches)!==1) reject('stock-warehouse',422);
+    if(!$hasWarehouses) reject('stock-no-warehouses',422);
+    if(!$matches) reject('stock-warehouse-not-found',422);
+    if(count($matches)>1) reject('stock-warehouse',422);
     return $matches[0];
 }
 function stockCredentials() {
@@ -33,7 +38,7 @@ if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
         $snapshot=exportBalances();
         echo json_encode($snapshot,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
     } catch(Throwable $e){
-        $errors=['stock-auth','stock-rights','stock-format','stock-warehouse','stock-source'];
+        $errors=['stock-auth','stock-rights','stock-format','stock-warehouse','stock-no-companies','stock-no-warehouses','stock-warehouse-not-found','stock-source'];
         $code=in_array($e->getMessage(),$errors,true)?$e->getMessage():'stock-source';
         fwrite(STDERR,$code."\n");exit(1);
     }

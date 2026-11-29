@@ -65,7 +65,7 @@ final class SabyStockSource {
             $co=$this->named($row,'company'); $list=$this->get('company/warehouses',['companyId'=>$co['id']]);
             $co['warehouses']=[];
             foreach($this->rows($list,'warehouses') as $wh) $co['warehouses'][]=$this->named($wh,'warehouse');
-            if($co['warehouses'])$result[]=$co;
+            $result[]=$co;
         }
         return $result;
     }
