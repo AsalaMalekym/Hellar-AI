@@ -1,5 +1,6 @@
 """Publish a sanitized balance snapshot over the site's existing private FTPS channel."""
 import ftplib
+import hashlib
 import io
 import json
 import math
@@ -45,6 +46,12 @@ def publish(kind, payload):
             try: ftp.delete(temporary)
             except ftplib.error_perm: pass
             raise
+        if kind == "snapshot" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+            received = hashlib.sha256()
+            ftp.retrbinary("RETR snapshot.php", received.update)
+            if received.digest() != hashlib.sha256(data).digest():
+                raise RuntimeError("The stored balance snapshot differs from the export.")
+            print("Verified the delivered snapshot on the site host.")
 
 def main():
     env = {k:v for k,v in os.environ.items() if k.startswith("SABY_") or k in ("PATH","LANG","LC_ALL")}
@@ -63,7 +70,10 @@ def main():
         print("Stock export:", code, file=sys.stderr)
         return 1
     publish("snapshot", snapshot)
-    print("Warehouse balances delivered.")
+    if any(item["quantity"] is not None for item in snapshot["items"]):
+        print("Warehouse balances delivered. The snapshot contains material quantities.")
+    else:
+        print("Warehouse balances delivered. Saby returned no material quantities.")
     return 0
 
 if __name__ == "__main__":
