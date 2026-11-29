@@ -5,6 +5,7 @@ import io
 import json
 import math
 import os
+import re
 import secrets
 import ssl
 import subprocess
@@ -16,7 +17,7 @@ PREFIX = b"<?php http_response_code(404); exit; __halt_compiler();\n"
 ERRORS = {"stock-auth", "stock-rights", "stock-format", "stock-warehouse", "stock-source"}
 WAREHOUSE_ERRORS = {"stock-no-companies", "stock-no-warehouses", "stock-warehouse-not-found"}
 
-def stock_data(raw):
+def clean_group(raw):
     warehouse = raw["warehouse"]
     if not isinstance(warehouse, str) or not warehouse or not isinstance(raw["items"], list):
         raise ValueError("stock-format")
@@ -27,8 +28,21 @@ def stock_data(raw):
             raise ValueError("stock-format")
         if qty is not None and (type(qty) not in (int, float) or not math.isfinite(qty)):
             raise ValueError("stock-format")
-        items.append({"name":name, "category":category, "unit":unit, "quantity":qty})
-    return {"warehouse":warehouse,"items":items,"updatedAt":int(raw["updatedAt"])}
+        key = item["key"]
+        if not isinstance(key,str) or not re.fullmatch(r"[0-9a-f]{64}", key):
+            raise ValueError("stock-format")
+        items.append({"key":key,"name":name, "category":category, "unit":unit, "quantity":qty})
+    key = raw["key"]
+    if not isinstance(key,str) or not re.fullmatch(r"[0-9a-f]{64}", key):
+        raise ValueError("stock-format")
+    return {"key":key,"warehouse":warehouse,"items":items}
+
+def stock_data(raw):
+    groups = [clean_group(group) for group in raw["warehouses"]]
+    if not groups or len({g["key"] for g in groups}) != len(groups):
+        raise ValueError("stock-format")
+    first = next((g for g in groups if g["warehouse"].casefold() == "табак"), groups[0])
+    return {"warehouses":groups,"warehouse":first["warehouse"],"items":first["items"],"updatedAt":int(raw["updatedAt"])}
 
 def publish(kind, payload):
     data = PREFIX + json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
@@ -70,10 +84,10 @@ def main():
         print("Stock export:", code, file=sys.stderr)
         return 1
     publish("snapshot", snapshot)
-    if any(item["quantity"] is not None for item in snapshot["items"]):
-        print("Warehouse balances delivered. The snapshot contains material quantities.")
-    else:
-        print("Warehouse balances delivered. Saby returned no material quantities.")
+    groups = snapshot["warehouses"]
+    quantities = [row for group in groups for row in group["items"] if row["quantity"] is not None]
+    categories = {row["category"] for row in quantities if row["category"]}
+    print(f"Delivered {len(groups)} warehouses, {len(categories)} categories and {len(quantities)} quantity records.")
     return 0
 
 if __name__ == "__main__":

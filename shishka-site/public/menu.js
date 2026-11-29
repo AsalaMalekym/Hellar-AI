@@ -151,8 +151,15 @@
   }
 
   const groups = ['Все', ...new Set(products.map(item => item.group))];
+  const search=document.getElementById('menu-search');
+  const normalize=value=>String(value).toLocaleLowerCase(ui.prefs.lang).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim();
+  const searchable=new Map(products.map(item=>[item,normalize([item.name,item.description,item.group,item.size].filter(Boolean).flatMap(key=>[key,t(key)]).join(' '))]));
+  search.addEventListener('input',()=>{shown=pageSize;renderItems();});
+  document.getElementById('menu-reset').onclick=()=>{search.value='';filters.firstElementChild.click();search.focus();};
   function renderItems(focusIndex) {
-    const filtered = group === 'Все' ? products : products.filter(item => item.group === group);
+    const terms=normalize(search.value).split(/\s+/).filter(Boolean);
+    const filtered=products.filter(item=>(group==='Все'||item.group===group)&&terms.every(term=>searchable.get(item).includes(term)));
+    document.getElementById('menu-empty').hidden=filtered.length>0;
     const visible = filtered.slice(0, shown);
     menu.replaceChildren(...visible.map(item => productButton(item, false)));
     more.hidden = visible.length >= filtered.length;

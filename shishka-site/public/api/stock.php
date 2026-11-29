@@ -15,10 +15,35 @@ function stockStatus() {
     $data=stockReadFile('snapshot'); $failure=stockReadFile('problem');
     $updated=$data['updatedAt']??null;$attempt=$failure['lastAttempt']??null;
     $problem=$failure && (!$updated || $attempt>$updated);
-    $rows=[];
-    foreach(($data['items']??[]) as $row){
-        if(!is_array($row) || !isset($row['name']) || !array_key_exists('quantity',$row))reject('stock-format',503);
-        $rows[]=['name'=>$row['name'],'unit'=>$row['unit']??'','category'=>$row['category']??'','quantity'=>$row['quantity']];
+    $minimums=query('SELECT item_key,minimum FROM stock_minimums')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $groups=[];$legacy=[];
+    foreach(($data['warehouses']??($data?[$data]:[])) as $group){
+        $rows=[];
+        foreach($group['items'] as $row){
+            if(!is_array($row)||!isset($row['name'])||!array_key_exists('quantity',$row))reject('stock-format',503);
+            $item=['name'=>$row['name'],'unit'=>$row['unit']??'','category'=>$row['category']??'','quantity'=>$row['quantity']];
+            if(isset($row['key'])){
+                $item['key']=$row['key'];
+                $item['minimum']=isset($minimums[$row['key']])?(float)$minimums[$row['key']]:null;
+            }
+            $rows[]=$item;
+        }
+        $groups[]=['key'=>$group['key']??'legacy','warehouse'=>$group['warehouse'],'items'=>$rows];
+        if($group['warehouse']===($data['warehouse']??''))$legacy=$rows;
     }
-    return ['configured'=>(bool)($data||$failure),'warehouse'=>$data['warehouse']??'','updatedAt'=>$updated,'lastAttempt'=>$problem?$attempt:$updated,'error'=>$problem?$failure['error']:null,'items'=>$rows];
+    return ['configured'=>(bool)($data||$failure),'warehouse'=>$data['warehouse']??'','updatedAt'=>$updated,'lastAttempt'=>$problem?$attempt:$updated,'error'=>$problem?$failure['error']:null,'warehouses'=>$groups,'items'=>$legacy];
+}
+function saveStockMinimum($p){
+    $key=value($p,'key',64);
+    if(!preg_match('/^[a-f0-9]{64}$/D',$key)||!array_key_exists('minimum',$p))reject('invalid');
+    $min=$p['minimum'];
+    if($min!==null && ((!is_int($min)&&!is_float($min))||!is_finite((float)$min)||$min<0||$min>1e12))reject('invalid');
+    $snapshot=stockReadFile('snapshot');
+    foreach(($snapshot['warehouses']??[]) as $group)foreach($group['items'] as $row){
+        if(($row['key']??'')!==$key)continue;
+        if($min===null)query('DELETE FROM stock_minimums WHERE item_key=?',[$key]);
+        else query('INSERT INTO stock_minimums(item_key,minimum) VALUES(?,?) ON CONFLICT(item_key) DO UPDATE SET minimum=excluded.minimum',[$key,$min]);
+        return ['ok'=>true];
+    }
+    reject('invalid',404);
 }

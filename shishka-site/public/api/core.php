@@ -38,6 +38,7 @@ function db() {
     $db->exec("CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, name TEXT NOT NULL, theme TEXT NOT NULL, lang TEXT NOT NULL, currency TEXT NOT NULL, admin INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS verification(id TEXT PRIMARY KEY,email TEXT NOT NULL,hash TEXT NOT NULL,expires INTEGER NOT NULL,sent INTEGER NOT NULL,tries INTEGER NOT NULL,session_key TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS verification_email ON verification(email,sent);
+        CREATE TABLE IF NOT EXISTS stock_minimums(item_key TEXT PRIMARY KEY, minimum REAL NOT NULL CHECK(minimum>=0));
         CREATE TABLE IF NOT EXISTS claims(code TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id));
         CREATE TABLE IF NOT EXISTS attempts(k TEXT PRIMARY KEY, bucket INTEGER NOT NULL, n INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY, label TEXT NOT NULL, table_key TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL, note TEXT NOT NULL);

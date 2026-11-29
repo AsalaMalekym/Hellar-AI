@@ -18,40 +18,99 @@ window.createShishkaStock=function({api,ui}) {
     if(cl)el.className=cl;
     return el;
   }
+  let editing=null;
+  const collate=(a,b)=>a.localeCompare(b,ui.prefs.lang,{numeric:true,sensitivity:'base'});
+  function groups(){
+    return snapshot?.warehouses|| (snapshot?.warehouse?[{key:'legacy',warehouse:snapshot.warehouse,items:snapshot.items}]:[]);
+  }
+  function options(id,entries,label){
+    const select=$(id),prior=select.value;
+    const choices=[['',ui.t(label)],...entries];
+    if(select.options.length===choices.length&&choices.every(([v,n],i)=>select.options[i].value===v&&select.options[i].text===n))return;
+    select.replaceChildren(...choices.map(([value,name])=>{const opt=plain('option',name);opt.value=value;return opt;}));
+    if(choices.some(([v])=>v===prior))select.value=prior;
+  }
+  function editMinimum(row,warehouse){
+    editing=row.key;
+    $('editor-item').textContent=[warehouse,row.name,row.unit].filter(Boolean).join(' · ');
+    $('input').value=row.minimum??'';
+    message($('editor-error'),'');
+    $('editor').showModal();$('input').focus();
+  }
+  $('editor-close').onclick=()=>$('editor').close();
+  $('editor').addEventListener('close',()=>{editing=null;});
+  $('editor-form').onsubmit=async e=>{
+    e.preventDefault();
+    if(!editing||!active)return;
+    const generation=version,button=e.submitter||$('editor-form').querySelector('[type="submit"]'),key=editing;
+    if(button.disabled)return;
+    const minimum=$('input').value===''?null:$('input').valueAsNumber;
+    button.disabled=true;
+    try{
+      await api('stock-minimum',{key,minimum});
+      if(generation!==version)return;
+      ++version;pending=false;
+      for(const group of groups())for(const row of group.items)if(row.key===key)row.minimum=minimum;
+      if(editing===key)$('editor').close();
+      paint();await refresh();
+    }catch(err){if(generation===version&&editing===key)message($('editor-error'),problem(err.message));}
+    finally{button.disabled=false;}
+  };
   function showRows(){
-    const body=$('results');
-    body.replaceChildren();
-    const items=snapshot?.items||[];
+    const body=$('results'),all=groups();
+    options('location',all.map(g=>[g.key,g.warehouse]),'Все склады');
+    const selected=all.filter(g=>!$('location').value||g.key===$('location').value);
+    const categories=new Set(selected.flatMap(g=>g.items.map(i=>i.category||strings('uncategorized'))));
+    options('category',Array.from(categories).sort(collate).map(c=>[c,c]),'Все категории');
     const query=$('search').value.trim().toLocaleLowerCase(ui.prefs.lang);
-    const filtered=items.filter(item=>[item.name,item.category].some(text=>String(text||'').toLocaleLowerCase(ui.prefs.lang).includes(query)));
-    $('count').textContent=strings('items')+' · '+(query?number(filtered.length)+' / ':'')+number(items.length);
-    if(!filtered.length){body.append(plain('p',query?ui.t('Ничего не найдено'):strings('empty'),'subtle'));return;}
-    const collator=new Intl.Collator(ui.prefs.lang,{numeric:true,sensitivity:'base'});
-    filtered.sort((a,b)=>collator.compare(a.category||'',b.category||'')||collator.compare(a.name,b.name));
+    const category=$('category').value,buy=$('buy').checked;
+    const rows=[];
+    for(const group of selected)for(const item of group.items){
+      const cat=item.category||strings('uncategorized');
+      const shortage=Number.isFinite(item.quantity)&&Number.isFinite(item.minimum)?Math.max(0,item.minimum-item.quantity):null;
+      if(category&&cat!==category||buy&&!(shortage>0))continue;
+      if(query&&![item.name,cat,group.warehouse].some(text=>text.toLocaleLowerCase(ui.prefs.lang).includes(query)))continue;
+      rows.push({item,group,cat,shortage});
+    }
+    body.replaceChildren();
+    const total=all.reduce((n,g)=>n+g.items.length,0);
+    $('count').textContent=strings('items')+' · '+number(rows.length)+(rows.length!==total?' / '+number(total):'');
+    if(!rows.length){
+      body.append(plain('p',buy&&!query?ui.t('Нет позиций ниже заданного минимума.'):query||category?ui.t('Ничего не найдено'):strings('empty'),'subtle'));return;
+    }
+    rows.sort((a,b)=>collate(a.group.warehouse,b.group.warehouse)||a.group.key.localeCompare(b.group.key)||collate(a.cat,b.cat)||collate(a.item.name,b.item.name));
     const table=document.createElement('table');table.className='stock-table';
     const header=table.createTHead().insertRow();
-    for(const [name,cl] of [['material',''],['quantity','stock-qty'],['unit','stock-unit']]){
-      const el=plain('th',strings(name),cl);el.scope='col';header.append(el);
+    const headers=[strings('material'),strings('quantity'),ui.t('Минимум')];
+    if(buy)headers.push(ui.t('К закупке'));
+    for(const [index,label] of headers.entries()){
+      const el=plain('th',label,index?'stock-qty':'');el.scope='col';header.append(el);
     }
-    let section,lastGroup;
-    for(const item of filtered){
-      const category=item.category||strings('uncategorized');
-      if(lastGroup!==category){
+    let section,lastGroup,lastCategory;
+    for(const {item,group,cat,shortage} of rows){
+      if(group.key!==lastGroup||cat!==lastCategory){
         section=table.createTBody();
-        const heading=plain('th',category,'stock-group');heading.scope='rowgroup';heading.colSpan=3;heading.dir='auto';
-        section.insertRow().append(heading);lastGroup=category;
+        const heading=plain('th',[group.warehouse,cat].join(' · '),'stock-group');heading.scope='rowgroup';heading.colSpan=headers.length;heading.dir='auto';
+        section.insertRow().append(heading);lastGroup=group.key;lastCategory=cat;
       }
       const row=section.insertRow();
       const name=plain('td',item.name);name.dir='auto';
-      const qty=plain('td',Number.isFinite(item.quantity)?number(item.quantity):'—','stock-qty');
-      const unit=plain('td',item.unit||'—');unit.dir='auto';
-      row.append(name,qty,unit);
+      const amount=n=>Number.isFinite(n)?[number(n),item.unit].filter(Boolean).join(' '):'—';
+      const qty=plain('td',amount(item.quantity),'stock-qty');
+      const minimum=plain('td','','stock-qty');
+      if(item.key){
+        const change=plain('button',Number.isFinite(item.minimum)?amount(item.minimum):ui.t('Задать'),'stock-edit');
+        change.type='button';change.setAttribute('aria-label',[ui.t('Минимальный остаток'),group.warehouse,item.name,change.textContent].join(' · '));
+        change.onclick=()=>editMinimum(item,group.warehouse);minimum.append(change);
+      }else minimum.textContent='—';
+      row.append(name,qty,minimum);
+      if(buy)row.append(plain('td',amount(shortage),'stock-qty'));
     }
     body.append(table);
   }
   function paint(){
     const meta=[];
-    $('warehouse').textContent=snapshot?.warehouse||'';
+    $('warehouse').textContent=groups().length===1?groups()[0].warehouse:'';
     if(snapshot?.configured){
       meta.push(strings('cadence'));
       if(snapshot.updatedAt)meta.push(strings('asof')+' · '+stamp(snapshot.updatedAt)+' ('+strings('msk')+')');
@@ -85,19 +144,24 @@ window.createShishkaStock=function({api,ui}) {
     }finally{if(current===version){pending=false;paint();}}
   }
   function onVisible(){if(!document.hidden&&active)refresh();}
+  function resetFilters(){
+    $('search').value='';$('location').replaceChildren();$('category').replaceChildren();$('buy').checked=false;
+    if($('editor').open)$('editor').close();
+  }
   window.addEventListener('pagehide',()=>{
     ++version;clearInterval(timer);active=false;owner=null;snapshot=null;requestError='';
-    $('search').value='';pending=false;paint();
+    resetFilters();pending=false;paint();
   });
   document.addEventListener('visibilitychange',onVisible);
   $('refresh').onclick=refresh;
   $('search').oninput=showRows;
+  for(const id of ['location','category','buy'])$(id).onchange=showRows;
   return {
     show(nextOwner,show){
       if(language!==ui.prefs.lang){language=ui.prefs.lang;document.querySelectorAll('[data-stock-text]').forEach(el=>{el.textContent=strings(el.dataset.stockText);});}
       if(nextOwner===owner&&show===active){if(active)paint();return;}
       ++version;clearInterval(timer);owner=nextOwner;active=Boolean(show&&owner);
-      snapshot=null;requestError='';$('search').value='';pending=false;paint();
+      snapshot=null;requestError='';resetFilters();pending=false;paint();
       if(active){
         refresh();
         timer=setInterval(onVisible,60000);

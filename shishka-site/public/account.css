@@ -49,3 +49,16 @@ html[data-theme=light] .account-page{--soft:#f3ece2;--field:#fcfaf6;--accent:#d8
 .stock-table th{color:var(--muted);font-size:.9rem;font-weight:500}.stock-table .stock-qty{text-align:end;font-variant-numeric:tabular-nums}
 .stock-table .stock-group{background:var(--soft);color:var(--gold);font-size:.95rem;font-weight:600}.stock-table .stock-unit{width:15%}
 @media(max-width:480px){.stock-table td,.stock-table th{padding-inline:3px}.stock-filters{gap:8px}}
+
+.stock-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:end}
+.stock-filters label{width:100%;min-width:0}
+.stock-filters select{max-width:100%;width:100%}
+.stock-filters label.buy-filter{display:flex;flex-direction:row;align-items:center;min-height:44px}
+.stock-filters .buy-filter input{width:1.15rem;height:1.15rem;min-height:0;accent-color:var(--gold)}
+.stock-edit{min-height:44px;padding:0 .15rem;color:var(--gold);text-decoration:underline;text-underline-offset:.18em}
+#stock-editor{max-width:min(30rem,94vw);width:100%}
+#stock-editor-form{display:grid;gap:.8rem}
+#stock-editor-item{margin-block:.8rem}
+.method-row:disabled{cursor:default}
+#topup-button:disabled{background:var(--soft);color:var(--muted);cursor:default}
+@media(max-width:520px){.stock-filters{grid-template-columns:1fr 1fr}.stock-filters>label:first-child{grid-column:1/-1}.stock-filters #stock-count{text-align:end}.stock-table td,.stock-table th{font-size:.9rem}}

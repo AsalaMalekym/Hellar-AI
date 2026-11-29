@@ -29,6 +29,11 @@ try {
         $p=json_decode($raw,true); if (!is_array($p)) reject('invalid');
     } elseif ($method!=='GET') reject('invalid',405);
     if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf'],'methods'=>methods()]);
+    if ($method==='POST' && in_array($action,['captcha','login','request-code'],true)) {
+        require __DIR__.'/captcha.php';
+        if($action==='captcha')result(issueCaptcha($p));
+        verifyCaptcha($action,$p);
+    }
     if ($method==='POST' && $action==='request-code') result(startRegistration($p));
     if ($method==='POST' && in_array($action,['login','register'],true)) {
         limitAttempts($action,$action==='register'?12:40,900);
@@ -47,9 +52,10 @@ try {
     }
     if ($method==='GET' && $action==='floor') result(floorAvailability($_GET,$u));
     if (!$u) reject('login',401);
-    if ($action==='stock' && $method==='GET') {
+    if (($action==='stock' && $method==='GET') || ($action==='stock-minimum' && $method==='POST')) {
         if (!(int)$u['admin']) reject('denied',403);
         require __DIR__.'/stock.php';
+        if($action==='stock-minimum')result(saveStockMinimum($p));
         result(stockStatus());
     }
     if ($method==='POST' && $action==='reserve') result(saveBooking($p,$u));

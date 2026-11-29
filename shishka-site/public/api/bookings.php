@@ -44,7 +44,8 @@ function floorAvailability($p,$user) {
     $admin=$user && (int)$user['admin']===1;
     $tables=[];
     foreach (roomLayout() as $id=>$table) $tables[$id]=$admin?['busy'=>false,'bookings'=>[]]:['busy'=>false];
-    foreach (bookingRows($start,$end) as $b) {
+    $rows=$admin?bookingRows($start,$end):query('SELECT DISTINCT label FROM bookings WHERE start_at<? AND end_at>?',[$end,$start])->fetchAll();
+    foreach ($rows as $b) {
         $key=bookingTableKey($b['label']);
         if (!isset($tables[$key])) continue;
         $tables[$key]['busy']=true;

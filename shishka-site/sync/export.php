@@ -29,9 +29,26 @@ function stockCredentials() {
 }
 function exportBalances(){
     $source=new SabyStockSource(stockCredentials());
-    [$org,$warehouse]=chooseStockWarehouse($source->organizations(),(string)getenv('SABY_COMPANY_ID'),(string)getenv('SABY_WAREHOUSE_ID'),getenv('SABY_WAREHOUSE_NAME')?:'табак');
-    $items=$source->inventory($org,$warehouse['id']);
-    return ['warehouse'=>$warehouse['name'],'items'=>$items,'updatedAt'=>time()];
+    $orgs=$source->organizations();
+    $company=(string)getenv('SABY_COMPANY_ID');
+    if($company==='' && count($orgs)===1)$company=(string)$orgs[0]['id'];
+    if($company==='')[$company]=chooseStockWarehouse($orgs,'',(string)getenv('SABY_WAREHOUSE_ID'),getenv('SABY_WAREHOUSE_NAME')?:'табак');
+    $warehouses=[];$products=$source->catalog();
+    foreach($orgs as $org){
+        if((string)$org['id']!==(string)$company)continue;
+        foreach($org['warehouses'] as $warehouse){
+            $scope=$company.':'.$warehouse['id'];
+            $items=$source->inventory($company,$warehouse['id'],$products);
+            foreach($items as &$item){
+                $item['key']=hash('sha256',$scope.':'.$item['id'].':'.$item['unit']);
+                unset($item['id']);
+            }
+            unset($item);
+            $warehouses[]=['key'=>hash('sha256',$scope),'warehouse'=>$warehouse['name'],'items'=>$items];
+        }
+    }
+    if(!$warehouses)reject('stock-no-warehouses',422);
+    return ['warehouses'=>$warehouses,'updatedAt'=>time()];
 }
 if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     try {

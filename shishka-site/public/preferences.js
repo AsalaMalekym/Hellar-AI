@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if(location.protocol==='http:' && ['shishka.shop','www.shishka.shop'].includes(location.hostname)) location.replace('https://shishka.shop'+location.pathname+location.search+location.hash);
   const supported = ['ru','en','de','fr','es','it','pt','tr','ar','zh','ja','ko','hi','bn','ur','id','vi','fa','uk'];
   const defaults = {theme:'dark',lang:'ru',currency:'RUB'};
   function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
@@ -34,7 +35,7 @@
     prefs.lang=lang; dictionaries=dictionary;
     document.documentElement.lang=lang; document.documentElement.dir=['ar','ur','fa'].includes(lang)?'rtl':'ltr';
   }
-  function t(key) { return dictionaries[key]??key; }
+  function t(key) { return dictionaries[key]??window.ShishkaVisitLanguages?.[prefs.lang]?.[key]??key; }
   function money(value,currency=prefs.currency) {
     if (!rates.rates[currency]) currency='RUB';
     const options={style:'currency',currency};

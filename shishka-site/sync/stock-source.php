@@ -69,7 +69,7 @@ final class SabyStockSource {
         }
         return $result;
     }
-    function inventory($company,$warehouse) {
+    function catalog() {
         $folders=[];$products=[];$cursors=[];$query=['pageSize'=>25,'order'=>'after'];
         do {
             $r=$this->get('v2/nomenclature/list',$query);
@@ -93,6 +93,19 @@ final class SabyStockSource {
                 $cursors[$cursor]=true;$query['position']=$cursor;
             }
         } while($more);
+        foreach($products as &$item){
+            $parent=$item['parent'];unset($item['parent']);$path=[];$seen=[];
+            while(isset($folders[$parent])){
+                if(isset($seen[$parent]))reject('stock-format',502);
+                $seen[$parent]=true;[$name,$parent]=$folders[$parent];$path[]=$name;
+            }
+            $item['category']=implode(' / ',array_reverse($path));
+        }
+        unset($item);
+        return $products;
+    }
+    function inventory($company,$warehouse,$products=null) {
+        if($products===null)$products=$this->catalog();
         $items=[];
         foreach(array_chunk(array_keys($products),80) as $ids){
             $r=$this->get('nomenclature/balances',['companies'=>$company,'warehouses'=>$warehouse,'nomenclatures'=>$ids]);
@@ -100,12 +113,7 @@ final class SabyStockSource {
             foreach($this->rows($r,'balances') as $row){
                 $id=$this->id($row['nomenclature']??null);$q=$row['balance']??null;
                 if(!isset($requestIds[$id])||isset($items[$id])||($q!==null&&(!is_numeric($q)||!is_finite((float)$q))))reject('stock-format',502);
-                $item=$products[$id];$parent=$item['parent'];unset($item['parent']);$path=[];$seen=[];
-                while(isset($folders[$parent])){
-                    if(isset($seen[$parent]))reject('stock-format',502);
-                    $seen[$parent]=true;[$name,$parent]=$folders[$parent];$path[]=$name;
-                }
-                $item['category']=implode(' / ',array_reverse($path));$item['quantity']=$q===null?null:(float)$q;
+                $item=$products[$id];$item['quantity']=$q===null?null:(float)$q;
                 $items[$id]=$item;
             }
         }

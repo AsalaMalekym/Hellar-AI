@@ -4,9 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
-<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="account.css?v=stock1"><link rel="stylesheet" href="floor.css">
-<script>if(location.protocol==='http:' && ['shishka.shop','www.shishka.shop'].includes(location.hostname)) location.replace('https://shishka.shop'+location.pathname+location.search+location.hash);</script>
-<script src="preferences.js?v=hall1"></script><script src="floor.js" defer></script><script src="stock-languages.js" defer></script><script src="stock.js" defer></script><script src="account.js?v=stock1" defer></script>
+<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=visit2"><link rel="stylesheet" href="floor.css">
+<script src="visit-languages.js?v=2"></script><script src="preferences.js?v=visit2"></script><script src="floor.js?v=visit2" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=visit2" defer></script><script src="account.js?v=visit2" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -20,6 +19,7 @@
 <a href="#wallet" data-page="wallet"><i data-ai="wallet"></i><span data-t>Кошелёк</span></a>
 <a href="#settings" data-page="settings"><i data-ai="settings"></i><span data-t>Настройки</span></a>
 <a href="#booking" data-open-floor><i data-ai="calendar"></i><span data-t>План зала</span></a>
+<a href="#booking" id="my-visits" data-open-floor data-floor-mine hidden><i data-ai="calendar"></i><span data-t>Мои бронирования</span></a>
 <a href="#admin" data-page="admin" data-admin hidden><i data-ai="calendar"></i><span data-t>Бронирования</span></a>
 <a href="#stock" data-page="stock" data-admin hidden><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a>
 </nav>
@@ -56,12 +56,13 @@
   <div id="stock-meta" class="stock-meta"></div>
   <p class="feedback" id="stock-status" role="status" hidden></p>
   <div id="stock-catalog" hidden>
-    <div class="stock-filters"><label><span data-stock-text="search">Поиск по материалам и категориям</span><input type="search" id="stock-search" autocomplete="off"></label><span class="subtle" id="stock-count" aria-live="polite"></span></div>
+    <div class="stock-filters"><label><span data-stock-text="search">Поиск по материалам и категориям</span><input type="search" id="stock-search" autocomplete="off"></label><label><span data-t>Склад</span><select id="stock-location"></select></label><label><span data-t>Категория</span><select id="stock-category"></select></label><label class="buy-filter"><input type="checkbox" id="stock-buy"><span data-t>К закупке</span></label><span class="subtle" id="stock-count" aria-live="polite"></span></div>
     <div id="stock-results"></div>
   </div>
 </article>
 </section>
 </main>
 <footer><div class="frame foot"><a class="brand" href="./"><img src="media/shishka-mark.webp" alt="" width="30" height="30"><span data-t>Шишка</span></a><span data-t>Кальян-бар · Рязань</span><div><a href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener">VK</a><a href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener">Telegram</a></div></div></footer>
+<dialog id="stock-editor" aria-labelledby="stock-editor-title"><div class="sheet-body"><h2 id="stock-editor-title" data-t>Минимальный остаток</h2><p id="stock-editor-item"></p><form id="stock-editor-form"><label><span data-t>Минимальный остаток</span><input type="number" min="0" max="1000000000000" step="any" inputmode="decimal" id="stock-input"></label><p class="subtle" data-t>Очистите поле, чтобы убрать минимум.</p><p id="stock-editor-error" role="alert" hidden></p><div class="form-actions"><button type="submit" class="acc-btn primary" data-t>Сохранить</button><button type="button" class="acc-btn" id="stock-editor-close" data-t>Отмена</button></div></form></div></dialog>
 <dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-body"><button class="close" id="close-sheet" type="button" aria-label="Отмена"><i data-ai="close"></i></button><h2 id="sheet-title"></h2><div id="sheet-content"></div><p id="sheet-error" class="feedback" role="alert" hidden></p></div></dialog>
 </body></html>

@@ -87,3 +87,5 @@ jobs:
           fi
           jq -e --arg revision "$GITHUB_SHA" '.service == "shishka-site" and .hosting == "reg.ru" and .revision == $revision' "$receipt"
           echo "Verified $GITHUB_SHA on shishka.shop over $protocol." >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify public menu, public floor plan and guest account over HTTPS
+        run: python3 shishka-site/check-public.py

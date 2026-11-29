@@ -34,15 +34,33 @@
   let user=null,csrf='',connected=false, page='wallet',wallet=null,bookings=[],bookingSerial=0;
   let methods={yoo:{active:false,currencies:['RUB']},tbank:{active:false,currencies:['RUB']},cloud:{active:false,currencies:['RUB']}};
   const providerNames={yoo:'ЮKassa',tbank:'Т-Банк',cloud:'CloudPayments'};
-  const errors={offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
+  const errors={captcha:'Проверка браузера не прошла. Попробуйте ещё раз.',offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
   function notice(key,inSheet=false){const el=$(inSheet?'sheet-error':'feedback');el.textContent=key?t(key):'';el.hidden=!key;}
   function showError(e){notice(errors[e.message]||errors.offline,sheet.open);}
+  async function solveCaptcha(purpose){
+    const challenge=await api('captcha',{purpose});
+    return new Promise((resolve,reject)=>{
+      let worker;
+      try{worker=new Worker('captcha-worker.js?v=1');}catch{reject(Error('captcha'));return;}
+      const finish=proof=>{clearTimeout(timer);worker.terminate();if(proof)resolve(proof);else reject(Error('captcha'));};
+      const timer=setTimeout(()=>finish(null),90000);
+      worker.onmessage=e=>finish(e.data);
+      worker.onerror=()=>finish(null);
+      worker.postMessage(challenge);
+    });
+  }
   async function api(action,data,query='',retry=true) {
+    if(data && (action==='request-code'||action==='login')){
+      const status=$('captcha-status');
+      if(status){status.hidden=false;status.textContent=t('Проверяем браузер…');}
+      try{data={...data,captcha:await solveCaptcha(action)};}
+      finally{if(status)status.hidden=true;}
+    }
     const options={credentials:'same-origin',cache:'no-store'};
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}
     const res=await fetch('api/index.php?action='+action+query,options);
     const json=await res.json().catch(()=>{throw Error('offline');});
-    const stockAction=action==='stock';
+    const stockAction=action==='stock'||action==='stock-minimum';
     if(retry && (json.error==='csrf'||(json.error==='login'&&user)||(json.error==='denied'&&stockAction&&user)) && action!=='state') {
       const former=user?.id||null,formerAdmin=Number(user?.admin)||0;
       const state=await api('state',undefined,'',false);
@@ -80,7 +98,11 @@
     $('user-title').textContent=user?user.name:t('Гость');
     $('balance').textContent=wallet&&user?ui.money(wallet.balance/100):'—';
     $('balance-note').textContent=!user?t('Войдите, чтобы открыть кошелёк.'):wallet?(ui.prefs.currency==='RUB'?t('Сумма в рублях'):chargeMoney(wallet.balance,'RUB')):t('Нет данных о балансе');
-    $('methods-list').innerHTML=Object.entries(methods).map(([id,m])=>'<button class="method-row" data-method="'+id+'"><span class="method-mark">'+icon(id==='cloud'?'payment':'bank')+'</span><span><b>'+providerNames[id]+'</b><small>'+msg(id==='cloud'?'Банковская карта':'СБП в рублях')+'</small></span>'+(m.active?'':'<span class="provider-note">'+msg('Подключение ожидается')+'</span>')+'</button>').join('');
+    $('methods-list').innerHTML=Object.entries(methods).map(([id,m])=>'<button class="method-row" data-method="'+id+'"'+(m.active?'':' disabled')+'><span class="method-mark">'+icon(id==='cloud'?'payment':'bank')+'</span><span><b>'+providerNames[id]+'</b><small>'+msg(id==='cloud'?'Банковская карта':'СБП в рублях')+'</small></span>'+(m.active?'':'<span class="provider-note">'+msg('Подключение ожидается')+'</span>')+'</button>').join('');
+    $('my-visits').hidden=!user;
+    const unavailable=connected&&Object.values(methods).every(m=>!m.active);
+    $('topup-button').disabled=unavailable;
+    $('topup-button').querySelector('span').textContent=t(unavailable?'Пополнение временно недоступно':'Пополнить');
     $('refresh').hidden=!user;
     if(!user||!wallet||!wallet.orders.length) $('history').innerHTML=empty(!user?'Доступно после входа':!wallet?'Нет данных о балансе':'Операций пока нет');
     else $('history').innerHTML=wallet.orders.map(o=>'<div class="line-row"><div><b>'+msg('Пополнение')+' · '+providerNames[o.provider]+'</b><small>'+esc(dateText(new Date(o.created*1000),{dateStyle:'short',timeStyle:'short'}))+' · '+msg(({pending:'В процессе',paid:'Зачислено',canceled:'Отменено'})[o.status])+'</small></div><div><b>'+esc(chargeMoney(o.amount,o.currency))+'</b><small>'+msg('К зачислению')+' '+esc(chargeMoney(o.credit,'RUB'))+'</small></div>'+(o.status==='pending'?'<div class="row-buttons">'+(o.url?'<a class="subbtn" href="'+esc(o.url)+'">'+msg('Продолжить оплату')+'</a>':'')+'<button class="subbtn" data-check="'+esc(o.id)+'">'+msg('Проверить статус')+'</button></div>':'')+'</div>').join('');
@@ -104,11 +126,11 @@
   async function loadWallet(){if(user)wallet=await api('wallet'); render();}
   async function syncState(){
     const r=await api('state');connected=true;csrf=r.csrf;user=r.user;methods=r.methods;
-    if(user){await ui.set(user);await loadWallet();}else {wallet=null;render();}
+    if(user){await ui.set(user);try{await loadWallet();}catch(e){wallet=null;render();showError(e);}}else {wallet=null;render();}
   }
   function auth(mode='login',email=''){
     const register=mode==='register';
-    openSheet(register?'Регистрация':'Войти по почте','<form>'+field('Электронная почта','email','type="email" autocomplete="email" required maxlength="254" value="'+esc(email)+'"')+(register?'':field('Пароль','password','type="password" autocomplete="current-password" required'))+submit(register?'Получить код':'Войти')+'</form><button id="switch-auth" class="subbtn">'+msg(register?'Войти':'Создать аккаунт')+'</button>');
+    openSheet(register?'Регистрация':'Войти по почте','<form>'+field('Электронная почта','email','type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" value="'+esc(email)+'"')+(register?'':field('Пароль','password','type="password" autocomplete="current-password" required'))+submit(register?'Получить код':'Войти')+'<p id="captcha-status" class="subtle" role="status" hidden></p></form><button id="switch-auth" class="subbtn">'+msg(register?'Войти':'Создать аккаунт')+'</button>');
     $('switch-auth').onclick=()=>auth(register?'login':'register',content.querySelector('[name=email]').value);
     onForm(async data=>{
       if(!connected) await syncState();
@@ -121,7 +143,7 @@
       field('Код из письма','code','type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required')+
       field('Имя для отображения','name','autocomplete="nickname" maxlength="40" required')+
       field('Пароль','password','type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="'+msg('От 10 символов')+'" required')+submit('Подтвердить и создать аккаунт')+
-      '</form><div class="form-actions"><button id="resend" class="subbtn"></button><button id="change-email" class="subbtn">'+msg('Изменить почту')+'</button></div>');
+      '<p id="captcha-status" class="subtle" role="status" hidden></p></form><div class="form-actions"><button id="resend" class="subbtn"></button><button id="change-email" class="subbtn">'+msg('Изменить почту')+'</button></div>');
     const resend=$('resend');let until=Date.now()+challenge.resendIn*1000;
     function tick(){if(!resend.isConnected){clearInterval(timer);return;}const n=Math.max(0,Math.ceil((until-Date.now())/1000));resend.disabled=n>0;resend.textContent=t('Отправить код ещё раз')+(n?' ('+n+')':'');}
     const timer=setInterval(tick,1000);tick();
@@ -221,6 +243,11 @@
   window.addEventListener('hashchange',()=>{notice('');setPage(location.hash.slice(1));});
   window.addEventListener('shishka-rates',render);
   window.addEventListener('pageshow',e=>{if(e.persisted)syncState().catch(showError);});
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+  window.addEventListener('pagehide',()=>{
+    ++bookingSerial;bookings=[];user=null;wallet=null;connected=false;
+    content.replaceChildren();if(sheet.open)sheet.close();$('booking-list').replaceChildren();render();
+  });
   render();
   try{
     await syncState();

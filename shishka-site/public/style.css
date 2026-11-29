@@ -143,3 +143,9 @@ html[data-theme=light] .social:hover,html[data-theme=light] .route-option:hover,
 .masthead{position:sticky;top:0;z-index:20;flex:none;box-shadow:0 2px 12px #0002}
 html{scroll-padding-top:91px}
 @media(max-width:650px){html{scroll-padding-top:76px}}
+
+.menu-search{display:grid;gap:6px;max-width:34rem;margin:1rem 0;font-size:.95rem;color:var(--muted)}
+.menu-search input{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:.55rem .85rem}
+.menu-search input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#menu-empty{padding:1.25rem 0;color:var(--muted)}
+.visit-actions{display:flex;gap:.5rem 1rem;flex-wrap:wrap}
