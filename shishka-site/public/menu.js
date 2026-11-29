@@ -137,18 +137,13 @@
     related.append(element('h3', t('Похожие позиции')), recGrid);
 
     const booking = element('div', '', 'bookrow');
-    const book = element('button', '', 'button book');
+    const book = element('button', '', 'button gold');
     book.type = 'button';
-    book.disabled = true;
+    book.dataset.openFloor = '';
     const icon = element('i');
     icon.dataset.icon = 'calendar';
     book.append(icon, t('Забронировать столик'));
-    // When the owner provides the floor plan, add date, time and table selection here.
-    const help = element('small', t('Бронь пока '));
-    const call = element('a', t('по телефону'));
-    call.href = 'tel:+74912520373';
-    help.append(call);
-    booking.append(book, help);
+    booking.append(book);
     productContent.replaceChildren(lead, related, booking);
     addIcons(booking);
     openDialog(productDialog);

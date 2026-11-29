@@ -41,6 +41,7 @@ function db() {
         CREATE TABLE IF NOT EXISTS claims(code TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id));
         CREATE TABLE IF NOT EXISTS attempts(k TEXT PRIMARY KEY, bucket INTEGER NOT NULL, n INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY, label TEXT NOT NULL, table_key TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL, note TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS booking_details(booking_id TEXT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE, owner TEXT REFERENCES users(id), guests INTEGER NOT NULL, request_id TEXT, UNIQUE(owner,request_id));
         CREATE INDEX IF NOT EXISTS booking_period ON bookings(table_key,start_at,end_at);
         CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), provider TEXT NOT NULL, currency TEXT NOT NULL, amount INTEGER NOT NULL, credit INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', external_id TEXT, url TEXT, created INTEGER NOT NULL, UNIQUE(provider,external_id));
         CREATE INDEX IF NOT EXISTS order_history ON orders(owner,created);");
@@ -130,19 +131,4 @@ function parseDate($date) {
     $t=DateTimeImmutable::createFromFormat('!Y-m-d',$date,new DateTimeZone('Europe/Moscow'));
     if (!$t || $t->format('Y-m-d')!==$date) reject('invalid');
     return $t;
-}
-function booking($p) {
-    $date=parseDate(value($p,'date',10)); $from=value($p,'from',5); $to=value($p,'to',5);
-    foreach ([$from,$to] as $t) if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D',$t)) reject('invalid');
-    $label=value($p,'label',96); $note=value($p,'note',360);
-    if ($label==='' || $from===$to) reject('invalid');
-    $start=$date->format('Y-m-d').' '.$from;
-    $end=($to<$from?$date->modify('+1 day'):$date)->format('Y-m-d').' '.$to;
-    $key=preg_replace('/\s+/u',' ',strtr(strtolower($label),array_combine(preg_split('//u','АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',-1,PREG_SPLIT_NO_EMPTY),preg_split('//u','абвгдеёжзийклмнопрстуфхцчшщъыьэюя',-1,PREG_SPLIT_NO_EMPTY))));
-    $id=value($p,'id',40) ?: bin2hex(random_bytes(16));
-    return transaction(function() use($id,$label,$key,$start,$end,$note){
-        if(one('SELECT id FROM bookings WHERE table_key=? AND start_at<? AND end_at>? AND id<>?',[$key,$end,$start,$id])) reject('overlap',409);
-        query('INSERT INTO bookings VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label,table_key=excluded.table_key,start_at=excluded.start_at,end_at=excluded.end_at,note=excluded.note',[$id,$label,$key,$start,$end,$note]);
-        return ['ok'=>true];
-    });
 }

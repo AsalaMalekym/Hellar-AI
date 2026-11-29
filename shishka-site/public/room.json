@@ -1,0 +1,10 @@
+[
+  {"id":"tv","label":"TV","seats":4,"aliases":["телевизор","TV (телевизор)","ТВ","ТВ (телевизор)"]},
+  {"id":"duo","label":"Дуо","seats":2,"aliases":["duo"]},
+  {"id":"trio","label":"Трио","seats":3,"aliases":["trio"]},
+  {"id":"fireplace","label":"Камин","seats":4,"aliases":["у камина"]},
+  {"id":"chester","label":"Честер","seats":6,"aliases":["chester"]},
+  {"id":"bar1","label":"Бар 1","seats":1,"aliases":["барное место 1"]},
+  {"id":"bar2","label":"Бар 2","seats":1,"aliases":["барное место 2"]},
+  {"id":"bar3","label":"Бар 3","seats":1,"aliases":["барное место 3"]}
+]

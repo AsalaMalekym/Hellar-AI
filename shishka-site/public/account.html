@@ -4,9 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
-<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="account.css">
+<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="account.css"><link rel="stylesheet" href="floor.css">
 <script>if(location.protocol==='http:' && ['shishka.shop','www.shishka.shop'].includes(location.hostname)) location.replace('https://shishka.shop'+location.pathname+location.search+location.hash);</script>
-<script src="preferences.js"></script><script src="account.js" defer></script>
+<script src="preferences.js?v=hall1"></script><script src="floor.js" defer></script><script src="account.js?v=hall1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -19,6 +19,7 @@
 <nav class="account-tabs" aria-label="Личный кабинет">
 <a href="#wallet" data-page="wallet"><i data-ai="wallet"></i><span data-t>Кошелёк</span></a>
 <a href="#settings" data-page="settings"><i data-ai="settings"></i><span data-t>Настройки</span></a>
+<a href="#booking" data-open-floor><i data-ai="calendar"></i><span data-t>План зала</span></a>
 <a href="#admin" data-page="admin" hidden><i data-ai="calendar"></i><span data-t>Бронирования</span></a>
 </nav>
 <p id="feedback" class="feedback" role="status" hidden></p>
@@ -44,7 +45,7 @@
 <button class="setting-row" id="pick-currency"><span data-t>Валюта цен</span><strong id="currency-value"></strong><i data-ai="down"></i></button>
 <p class="subtle" id="rate-note"></p></article></div></section>
 <section id="panel-admin" hidden><article class="box"><div class="box-heading"><h2 data-t>Бронирования столиков</h2><button class="acc-btn primary" id="add-book"><i data-ai="plus"></i><span data-t>Добавить бронь</span></button></div>
-<div class="date-band"><label><span data-t>Дата</span><input type="date" id="book-date" required></label><span class="subtle" data-t>Дата и время по Москве</span></div><div id="booking-list" aria-live="polite"></div></article></section>
+<div class="date-band"><button type="button" class="acc-btn" id="admin-floor"><i data-ai="calendar"></i><span data-t>План зала</span></button><label><span data-t>Дата</span><input type="date" id="book-date" required></label><span class="subtle" data-t>Дата и время по Москве</span></div><div id="booking-list" aria-live="polite"></div></article></section>
 </main>
 <footer><div class="frame foot"><a class="brand" href="./"><img src="media/shishka-mark.webp" alt="" width="30" height="30"><span data-t>Шишка</span></a><span data-t>Кальян-бар · Рязань</span><div><a href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener">VK</a><a href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener">Telegram</a></div></div></footer>
 <dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-body"><button class="close" id="close-sheet" type="button" aria-label="Отмена"><i data-ai="close"></i></button><h2 id="sheet-title"></h2><div id="sheet-content"></div><p id="sheet-error" class="feedback" role="alert" hidden></p></div></dialog>

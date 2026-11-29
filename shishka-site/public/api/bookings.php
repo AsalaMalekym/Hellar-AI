@@ -1,0 +1,108 @@
+<?php
+declare(strict_types=1);
+if (!defined('SHISHKA_API')) { http_response_code(404); exit; }
+
+function roomLayout() {
+    static $layout;
+    if ($layout === null) {
+        $rows=json_decode(file_get_contents(__DIR__.'/../room.json'),true,512,JSON_THROW_ON_ERROR);
+        $layout=array_column($rows,null,'id');
+    }
+    return $layout;
+}
+function bookingLabelKey($label) {
+    $key=preg_replace('/^(?:столик|стол|место)\s+/iu','',trim($label));
+    $key=preg_replace('/[\s()№#._-]+/u','',$key);
+    static $cyrillic;
+    if ($cyrillic===null) $cyrillic=array_combine(preg_split('//u','АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',-1,PREG_SPLIT_NO_EMPTY),preg_split('//u','абвгдеёжзийклмнопрстуфхцчшщъыьэюя',-1,PREG_SPLIT_NO_EMPTY));
+    return strtr(strtolower($key),$cyrillic);
+}
+function bookingTableKey($label) {
+    static $aliases;
+    if ($aliases===null) {
+        $aliases=[];
+        foreach (roomLayout() as $id=>$table) {
+            foreach (array_merge([$id,$table['label']],$table['aliases']) as $alias) $aliases[bookingLabelKey($alias)]=$id;
+        }
+    }
+    $key=bookingLabelKey($label);
+    return $aliases[$key]??$key;
+}
+function visitPeriod($p) {
+    $date=parseDate(value($p,'date',10)); $from=value($p,'from',5); $to=value($p,'to',5);
+    foreach ([$from,$to] as $time) if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D',$time)) reject('invalid');
+    if ($from===$to) reject('invalid');
+    return [$date->format('Y-m-d').' '.$from,($to<$from?$date->modify('+1 day'):$date)->format('Y-m-d').' '.$to];
+}
+function bookingRows($start,$end) {
+    return query('SELECT b.id,b.label,b.start_at,b.end_at,b.note,d.guests,u.name AS guest_name,u.login AS email
+        FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id LEFT JOIN users u ON u.id=d.owner
+        WHERE b.start_at<? AND b.end_at>? ORDER BY b.start_at,b.label',[$end,$start])->fetchAll();
+}
+function floorAvailability($p,$user) {
+    [$start,$end]=visitPeriod($p);
+    $admin=$user && (int)$user['admin']===1;
+    $tables=[];
+    foreach (roomLayout() as $id=>$table) $tables[$id]=$admin?['busy'=>false,'bookings'=>[]]:['busy'=>false];
+    foreach (bookingRows($start,$end) as $b) {
+        $key=bookingTableKey($b['label']);
+        if (!isset($tables[$key])) continue;
+        $tables[$key]['busy']=true;
+        if ($admin) $tables[$key]['bookings'][]=$b;
+    }
+    return ['tables'=>$tables,'admin'=>(bool)$admin,'signedIn'=>(bool)$user,'csrf'=>$_SESSION['csrf']];
+}
+function saveBooking($p,$visitor=null) {
+    [$start,$end]=visitPeriod($p);
+    $layout=roomLayout(); $requestId=null;
+    $id=$visitor?null:value($p,'id',40);
+    $label=$visitor?value($p,'table',32):value($p,'label',96);
+    $key=bookingTableKey($label); $table=$layout[$key]??null;
+    if ($label==='' || ($visitor && !$table)) reject('invalid');
+    $label=$table?$table['label']:$label;
+    $note=$visitor?'':value($p,'note',360);
+    $guests=$p['guests']??null;
+    if ($guests!==null || $visitor) {
+        $guests=filter_var($guests,FILTER_VALIDATE_INT);
+        if (!$guests || $guests<1 || ($table && $guests>$table['seats'])) reject('guests');
+    }
+    if ($visitor || (!$id && isset($p['requestId']))) {
+        $requestId=value($p,'requestId',40);
+        if (!preg_match('/^[a-f0-9]{32}$/D',$requestId)) reject('invalid');
+    }
+    return transaction(function()use($start,$end,$key,$table,$label,$note,$id,$visitor,$guests,$requestId) {
+        if ($visitor) {
+            $prior=one('SELECT b.id,b.label,b.start_at,b.end_at,d.guests FROM booking_details d JOIN bookings b ON b.id=d.booking_id WHERE d.owner=? AND d.request_id=?',[$visitor['id'],$requestId]);
+            if ($prior) {
+                if (bookingTableKey($prior['label'])!==$key || $prior['start_at']!==$start || $prior['end_at']!==$end || (int)$prior['guests']!==$guests) reject('invalid',409);
+                return ['ok'=>true,'id'=>$prior['id']];
+            }
+            $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d H:i');
+            if ($start<$now) reject('past',409);
+        }
+        if (!$visitor && $requestId) {
+            $prior=one('SELECT b.label,b.note,b.start_at,b.end_at,d.guests,d.owner FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id WHERE b.id=?',[$requestId]);
+            if ($prior) {
+                if ($prior['owner']!==null || $prior['label']!==$label || $prior['note']!==$note || $prior['start_at']!==$start || $prior['end_at']!==$end || $prior['guests']!=$guests) reject('invalid',409);
+                return ['ok'=>true,'id'=>$requestId];
+            }
+        }
+        $stored=$id?one('SELECT b.id,d.guests FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id WHERE b.id=?',[$id]):null;
+        if ($id && !$stored) reject('missing',404);
+        $count=$guests??($stored['guests']??null);
+        if ($table && $count!==null && $count>$table['seats']) reject('guests');
+        $other=query('SELECT id,label FROM bookings WHERE start_at<? AND end_at>? AND id<>?',[$end,$start,$id?:''])->fetchAll();
+        foreach ($other as $row) if (bookingTableKey($row['label'])===$key) reject('overlap',409);
+        $bookingId=$id?:(!$visitor && $requestId?$requestId:bin2hex(random_bytes(16)));
+        if ($id) query('UPDATE bookings SET label=?,table_key=?,start_at=?,end_at=?,note=? WHERE id=?',[$label,$key,$start,$end,$note,$id]);
+        else query('INSERT INTO bookings(id,label,table_key,start_at,end_at,note) VALUES(?,?,?,?,?,?)',[$bookingId,$label,$key,$start,$end,$note]);
+        if ($guests!==null) query('INSERT INTO booking_details(booking_id,owner,guests,request_id) VALUES(?,?,?,?)
+            ON CONFLICT(booking_id) DO UPDATE SET guests=excluded.guests',[$bookingId,$visitor['id']??null,$guests,$requestId]);
+        return ['ok'=>true,'id'=>$bookingId];
+    });
+}
+function myVisits($user) {
+    $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d H:i');
+    $rows=query('SELECT b.id,b.label,b.start_at,b.end_at,d.guests FROM bookings b JOIN booking_details d ON d.booking_id=b.id WHERE d.owner=? AND b.end_at>? ORDER BY b.start_at',[$user['id'],$now])->fetchAll();
+    return ['bookings'=>$rows];
+}

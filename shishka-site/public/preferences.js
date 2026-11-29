@@ -12,6 +12,7 @@
   }
   applyTheme(); scheme.addEventListener?.('change',applyTheme);
   const localized={};
+  let bookingLanguages;
   let dictionaries={}, rates={date:'',rates:{RUB:1}};
   async function fetchJson(url) {
     const response=await fetch(url,{credentials:'same-origin'});
@@ -24,9 +25,9 @@
     let dictionary={};
     if (lang!=='ru') {
       if (!localized[lang]) {
-        const files=isAccount?['account']:['home'];
-        const items=await Promise.all(files.map(f=>fetchJson('locales/'+f+'-'+lang+'.json')));
-        localized[lang]=Object.assign({},...items);
+        if(!bookingLanguages) bookingLanguages=fetchJson('booking-languages.json').catch(error=>{bookingLanguages=null;throw error;});
+        const [page,booking]=await Promise.all([fetchJson('locales/'+(isAccount?'account':'home')+'-'+lang+'.json'),bookingLanguages]);
+        localized[lang]={...page,...booking[lang]};
       }
       dictionary=localized[lang];
     }

@@ -33,7 +33,7 @@
   let user=null,csrf='',connected=false, page='wallet',wallet=null,bookings=[],bookingSerial=0;
   let methods={yoo:{active:false,currencies:['RUB']},tbank:{active:false,currencies:['RUB']},cloud:{active:false,currencies:['RUB']}};
   const providerNames={yoo:'ЮKassa',tbank:'Т-Банк',cloud:'CloudPayments'};
-  const errors={offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
+  const errors={offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
   function notice(key,inSheet=false){const el=$(inSheet?'sheet-error':'feedback');el.textContent=key?t(key):'';el.hidden=!key;}
   function showError(e){notice(errors[e.message]||errors.offline,sheet.open);}
   async function api(action,data,query='',retry=true) {
@@ -122,7 +122,7 @@
     $('change-email').onclick=()=>auth('register',email);
     onForm(async data=>{await api('register',{...ui.prefs,...data,email,challenge:challenge.challenge});await afterAuth();});
   }
-  async function afterAuth(){await syncState();if(invite) profile();else sheet.close();}
+  async function afterAuth(){await syncState();if(invite) profile();else {sheet.close();if(window.ShishkaFloor.hasDraft())window.ShishkaFloor.resume();}}
   function profile(){
     if(!user){auth();return;}
     openSheet('Профиль','<form>'+field('Имя для отображения','name','required maxlength="40" value="'+esc(user.name)+'"')+'<p class="subtle" dir="auto">'+esc(user.login)+'</p>'+submit('Сохранить')+'</form><div class="sheet-stack">'+(invite?button('Активировать доступ администратора','claim',true):'')+button('Выйти','logout')+'</div>');
@@ -189,19 +189,27 @@
     $('booking-list').innerHTML=empty('Данные загружаются');
     try{const r=await api('bookings',undefined,'&date='+encodeURIComponent(date));
       if(serial!==bookingSerial)return;bookings=r.bookings;
-      $('booking-list').innerHTML=bookings.length?bookings.map(b=>'<div class="line-row"><div><b>'+msg('Столик')+' · '+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</small></div><span dir="auto">'+esc(b.note)+'</span><button class="acc-btn" data-edit="'+esc(b.id)+'">'+msg('Редактировать')+'</button></div>').join(''):empty('Броней на эту дату нет');
+      $('booking-list').innerHTML=bookings.length?bookings.map(b=>'<div class="line-row"><div><b>'+msg('Столик')+' · '+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</small></div><div dir="auto">'+[b.guest_name,b.email,b.guests?t('Гостей')+' '+b.guests:'',b.note].filter(Boolean).map(v=>'<small>'+esc(v)+'</small>').join('')+'</div><button class="acc-btn" data-edit="'+esc(b.id)+'">'+msg('Редактировать')+'</button></div>').join(''):empty('Броней на эту дату нет');
     }catch(e){if(serial===bookingSerial)$('booking-list').innerHTML=empty('Данные временно недоступны');throw e;}
   }
+  let tableNames;
   function bookForm(b){
-    openSheet(b?'Редактировать':'Добавить бронь','<form>'+field('Дата','date','type="date" required value="'+esc(b?b.start_at.slice(0,10):$('book-date').value)+'"')+field('Столик','label','required maxlength="32" placeholder="'+msg('Название или номер')+'" value="'+esc(b?.label||'')+'"')+
+    openSheet(b?'Редактировать':'Добавить бронь','<form>'+field('Дата','date','type="date" required value="'+esc(b?b.start_at.slice(0,10):$('book-date').value)+'"')+field('Столик','label','required list="floor-table-names" maxlength="32" placeholder="'+msg('Название или номер')+'" value="'+esc(b?.label||'')+'"')+
       '<div class="paired">'+field('Начало','from','type="time" required value="'+esc(b?b.start_at.slice(11):'18:00')+'"')+field('Окончание','to','type="time" required value="'+esc(b?b.end_at.slice(11):'20:00')+'"')+'</div><p id="night" class="subtle" hidden>'+msg('Следующий день')+'</p>'+
-      field('Гость или комментарий','note','maxlength="120" value="'+esc(b?.note||'')+'"')+submit('Сохранить')+'</form>'+(b?'<button id="delete-book" class="subbtn">'+msg('Удалить бронь')+'</button>':''));
+      '<datalist id="floor-table-names"></datalist>'+field('Гостей','guests','type="number" min="1" step="1" value="'+esc(b?.guests||'')+'"')+field('Гость или комментарий','note','maxlength="120" value="'+esc(b?.note||'')+'"')+submit('Сохранить')+'</form>'+(b?'<button id="delete-book" class="subbtn">'+msg('Удалить бронь')+'</button>':''));
     const f=content.querySelector('form');
+    const suggestions=content.querySelector('datalist');
+    if(!tableNames)tableNames=fetch('room.json').then(r=>r.json()).catch(e=>{tableNames=null;throw e;});
+    tableNames.then(rows=>{for(const row of rows)suggestions.append(new Option(row.label,row.label));}).catch(()=>{});
     function night(){ $('night').hidden=!f.elements.to.value||f.elements.to.value>=f.elements.from.value; } f.oninput=night;night();
-    onForm(async d=>{await api('book',{...d,id:b?.id||''});$('book-date').value=d.date;sheet.close();await loadBookings();notice('Сохранено');});
+    onForm(async d=>{if(!d.guests)delete d.guests;await api('book',{...d,id:b?.id||''});$('book-date').value=d.date;sheet.close();await loadBookings();notice('Сохранено');});
     if(b)$('delete-book').onclick=()=>{openSheet('Подтвердить удаление?','<p>'+msg('Столик')+' '+esc(b.label)+' · '+esc(b.start_at)+'</p><div class="form-actions">'+button('Удалить','yes-delete',true)+button('Отмена','no-delete')+'</div>');$('no-delete').onclick=()=>bookForm(b);$('yes-delete').onclick=guarded($('yes-delete'),async()=>{await api('delete',{id:b.id});sheet.close();await loadBookings();});};
   }
   $('book-date').onchange=()=>loadBookings().catch(showError);$('add-book').onclick=()=>bookForm();
+  $('admin-floor').onclick=()=>window.ShishkaFloor.open({date:$('book-date').value||today()});
+  window.addEventListener('floor-change',()=>{if(page==='admin')loadBookings().catch(showError);});
+  window.addEventListener('floor-edit',e=>{if(Number(user?.admin)===1)bookForm(e.detail);});
+  window.addEventListener('floor-login',()=>auth());
   $('booking-list').onclick=e=>{const b=e.target.closest('[data-edit]');if(b)bookForm(bookings.find(x=>x.id===b.dataset.edit));};
   window.addEventListener('hashchange',()=>{notice('');setPage(location.hash.slice(1));});
   window.addEventListener('shishka-rates',render);
@@ -209,6 +217,12 @@
   try{
     await syncState();
     if(invite) profile();
+    else if(location.hash==='#booking'){
+      if(window.ShishkaFloor.hasDraft()&&!user)auth();else window.ShishkaFloor.resume();
+    }else if(location.hash==='#admin'&&Number(user?.admin)===1){
+      const edit=window.ShishkaFloor.takeEdit();
+      if(edit){$('book-date').value=edit.date;await loadBookings();const row=bookings.find(b=>b.id===edit.id);if(row)bookForm(row);}
+    }
     const id=new URLSearchParams(location.search).get('payment');
     if(id&&user&&/^[a-f0-9]{32}$/.test(id)){await api('check',{id});await loadWallet();history.replaceState(null,'',location.pathname+'#wallet');}
   }catch(e){showError(e);}

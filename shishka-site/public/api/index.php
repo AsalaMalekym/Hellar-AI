@@ -9,6 +9,7 @@ header('Referrer-Policy: no-referrer');
 require __DIR__.'/core.php';
 require __DIR__.'/payments.php';
 require __DIR__.'/registration.php';
+require __DIR__.'/bookings.php';
 try {
     $action=$_GET['action']??'state';
     if (!is_string($action)) reject('invalid');
@@ -44,7 +45,15 @@ try {
         session_regenerate_id(true); $_SESSION['uid']=$uid; $_SESSION['csrf']=bin2hex(random_bytes(24));
         result(['user'=>currentUser(),'csrf'=>$_SESSION['csrf']]);
     }
+    if ($method==='GET' && $action==='floor') result(floorAvailability($_GET,$u));
     if (!$u) reject('login',401);
+    if ($method==='POST' && $action==='reserve') result(saveBooking($p,$u));
+    if ($method==='GET' && $action==='my-visits') result(myVisits($u));
+    if ($method==='POST' && $action==='cancel-visit') {
+        $id=value($p,'id',40);
+        query('DELETE FROM bookings WHERE id=? AND id IN (SELECT booking_id FROM booking_details WHERE owner=?)',[$id,$u['id']]);
+        result(['ok'=>true]);
+    }
     if ($method==='POST' && $action==='logout') { $_SESSION=[]; session_destroy(); setcookie('shishka_sid','',time()-3600,'/','',true,true); result(['ok'=>true]); }
     if ($method==='POST' && $action==='profile') {
         $name=value($p,'name',120); if ($name==='') reject('invalid');
@@ -79,10 +88,10 @@ try {
         if (!(int)$u['admin']) reject('denied',403);
         if ($action==='bookings' && $method==='GET') {
             $d=parseDate(value($_GET,'date',10));
-            $list=query('SELECT id,label,start_at,end_at,note FROM bookings WHERE start_at<? AND end_at>? ORDER BY start_at,label',[$d->modify('+1 day')->format('Y-m-d').' 00:00',$d->format('Y-m-d').' 00:00'])->fetchAll();
+            $list=bookingRows($d->format('Y-m-d').' 00:00',$d->modify('+1 day')->format('Y-m-d').' 00:00');
             result(['bookings'=>$list]);
         }
-        if ($action==='book' && $method==='POST') result(booking($p));
+        if ($action==='book' && $method==='POST') result(saveBooking($p));
         if ($action==='delete' && $method==='POST') { query('DELETE FROM bookings WHERE id=?',[value($p,'id',40)]); result(['ok'=>true]); }
     }
     reject('invalid',404);
