@@ -1,0 +1,63 @@
+(() => {
+  'use strict';
+  const supported = ['ru','en','de','fr','es','it','pt','tr','ar','zh','ja','ko','hi'];
+  const defaults = {theme:'dark',lang:'ru',currency:'RUB'};
+  function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+  function write(key,value) { try { localStorage.setItem(key,JSON.stringify(value)); } catch {} }
+  const prefs = {...defaults,...read('shishka.settings')};
+  if (!supported.includes(prefs.lang)) prefs.lang='ru';
+  const scheme = matchMedia('(prefers-color-scheme: light)');
+  function applyTheme() {
+    document.documentElement.dataset.theme = prefs.theme==='system' ? (scheme.matches?'light':'dark') : prefs.theme;
+  }
+  applyTheme(); scheme.addEventListener?.('change',applyTheme);
+  const localized={};
+  let dictionaries={}, rates={date:'',rates:{RUB:1}};
+  async function fetchJson(url) {
+    const response=await fetch(url,{credentials:'same-origin'});
+    if (!response.ok) throw new Error('offline');
+    return response.json();
+  }
+  const isAccount=location.pathname.endsWith('account.html');
+  async function setLanguage(lang) {
+    if (!supported.includes(lang)) lang='ru';
+    let dictionary={};
+    if (lang!=='ru') {
+      if (!localized[lang]) {
+        const files=isAccount?['account']:['home'];
+        const items=await Promise.all(files.map(f=>fetchJson('locales/'+f+'-'+lang+'.json')));
+        localized[lang]=Object.assign({},...items);
+      }
+      dictionary=localized[lang];
+    }
+    prefs.lang=lang; dictionaries=dictionary;
+    document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  }
+  function t(key) { return dictionaries[key]??key; }
+  function money(value,currency=prefs.currency) {
+    if (!rates.rates[currency]) currency='RUB';
+    return new Intl.NumberFormat(prefs.lang,{style:'currency',currency,maximumFractionDigits:currency==='RUB'&&Number.isInteger(value)?0:2}).format(value/rates.rates[currency]);
+  }
+  async function loadRates() {
+    const base=await fetchJson('rates-fallback.json').catch(()=>null);
+    const cached=read('shishka.rates');
+    for (const value of [base,cached]) if (value?.rates?.RUB===1 && value.date>=rates.date) rates=value;
+    if (location.protocol==='https:') {
+      try {
+        const current=await fetchJson('api/index.php?action=rates');
+        if (current?.rates?.RUB===1 && current.date>=rates.date) { rates=current;write('shishka.rates',current); }
+      } catch {}
+    }
+    window.dispatchEvent(new Event('shishka-rates'));
+  }
+  async function set(next) {
+    if (next.lang && (next.lang!==prefs.lang || !document.documentElement.lang)) await setLanguage(next.lang);
+    if (next.theme && ['dark','light','system'].includes(next.theme)) prefs.theme=next.theme;
+    if (next.currency && /^[A-Z]{3}$/.test(next.currency)) prefs.currency=next.currency;
+    applyTheme(); write('shishka.settings',prefs);
+    window.dispatchEvent(new Event('shishka-settings'));
+  }
+  const ready=setLanguage(prefs.lang).catch(()=>setLanguage('ru'));
+  const fxReady=loadRates();
+  window.Shishka={prefs,supported,t,money,set,ready,fxReady,get fx(){return rates;}};
+})();

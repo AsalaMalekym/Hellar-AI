@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+define('SHISHKA_API',true);
+ini_set('display_errors','0');
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store, private');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+require __DIR__.'/core.php';
+require __DIR__.'/payments.php';
+require __DIR__.'/registration.php';
+try {
+    $action=$_GET['action']??'state';
+    if (!is_string($action)) reject('invalid');
+    $https=!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS'])!=='off';
+    if (!$https && ($_SERVER['SERVER_PORT']??null)!=443) reject('https',426);
+    $method=$_SERVER['REQUEST_METHOD'];
+    if ((int)($_SERVER['CONTENT_LENGTH']??0)>20000) reject('invalid',413);
+    $raw=(string)file_get_contents('php://input',false,null,0,20001);
+    if (strlen($raw)>20000) reject('invalid',413);
+    if (strpos($action,'notice-')===0) webhook($action,$raw);
+    if ($method==='GET' && $action==='rates') result(rates());
+    sessionOpen();
+    $u=currentUser(false);
+    $p=[];
+    if ($method==='POST') {
+        if (!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))) reject('csrf',403);
+        $p=json_decode($raw,true); if (!is_array($p)) reject('invalid');
+    } elseif ($method!=='GET') reject('invalid',405);
+    if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf'],'methods'=>methods()]);
+    if ($method==='POST' && $action==='request-code') result(startRegistration($p));
+    if ($method==='POST' && in_array($action,['login','register'],true)) {
+        limitAttempts($action,$action==='register'?12:40,900);
+        if ($action==='register') {
+            $uid=registerAccount($p);
+        } else {
+            $login=emailAddress($p); $password=$p['password']??null;
+            if (!is_string($password) || strlen($password)>72 || strpos($password,chr(0))!==false) reject('invalid');
+            $record=one('SELECT id,hash FROM users WHERE login=?',[$login]);
+            $ok=password_verify($password,$record['hash']??'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
+            if (!$record || !$ok) reject('credentials',401);
+            $uid=$record['id'];
+        }
+        session_regenerate_id(true); $_SESSION['uid']=$uid; $_SESSION['csrf']=bin2hex(random_bytes(24));
+        result(['user'=>currentUser(),'csrf'=>$_SESSION['csrf']]);
+    }
+    if (!$u) reject('login',401);
+    if ($method==='POST' && $action==='logout') { $_SESSION=[]; session_destroy(); setcookie('shishka_sid','',time()-3600,'/','',true,true); result(['ok'=>true]); }
+    if ($method==='POST' && $action==='profile') {
+        $name=value($p,'name',120); if ($name==='') reject('invalid');
+        query('UPDATE users SET name=? WHERE id=?',[$name,$u['id']]); result(['user'=>currentUser()]);
+    }
+    if ($method==='POST' && $action==='preferences') {
+        query('UPDATE users SET theme=?,lang=?,currency=? WHERE id=?',array_merge(preferences($p),[$u['id']])); result(['user'=>currentUser()]);
+    }
+    if ($method==='POST' && $action==='owner') {
+        limitAttempts('owner',12,900);
+        $invite=require __DIR__.'/invite.php';
+        $hash=hash('sha256',value($p,'token',100));
+        if (!hash_equals($invite['digest'],$hash)||time()>$invite['expires']) reject('denied',403);
+        transaction(function() use($hash,$u) {
+            $r=query('INSERT OR IGNORE INTO claims VALUES(?,?)',[$hash,$u['id']]);
+            if (!$r->rowCount() && one('SELECT owner FROM claims WHERE code=?',[$hash])['owner']!==$u['id']) reject('denied',403);
+            query('UPDATE users SET admin=1 WHERE id=?',[$u['id']]);
+        });
+        result(['user'=>currentUser()]);
+    }
+    if ($method==='GET' && $action==='wallet') {
+        $balance=(int) query("SELECT coalesce(sum(credit),0) FROM orders WHERE owner=? AND status='paid'",[$u['id']])->fetchColumn();
+        $orders=query('SELECT id,provider,currency,amount,credit,status,url,created FROM orders WHERE owner=? ORDER BY created DESC,rowid DESC LIMIT 100',[$u['id']])->fetchAll();
+        result(['balance'=>$balance,'orders'=>$orders]);
+    }
+    if ($method==='POST' && $action==='topup') result(newOrder($u,$p));
+    if ($method==='POST' && $action==='check') {
+        $o=one('SELECT * FROM orders WHERE owner=? AND id=?',[$u['id'],value($p,'id')]); if (!$o) reject('invalid',404);
+        limitAttempts('check-'.$u['id'],40,60); refreshOrder($o); result(['ok'=>true]);
+    }
+    if (in_array($action,['bookings','book','delete'],true)) {
+        if (!(int)$u['admin']) reject('denied',403);
+        if ($action==='bookings' && $method==='GET') {
+            $d=parseDate(value($_GET,'date',10));
+            $list=query('SELECT id,label,start_at,end_at,note FROM bookings WHERE start_at<? AND end_at>? ORDER BY start_at,label',[$d->modify('+1 day')->format('Y-m-d').' 00:00',$d->format('Y-m-d').' 00:00'])->fetchAll();
+            result(['bookings'=>$list]);
+        }
+        if ($action==='book' && $method==='POST') result(booking($p));
+        if ($action==='delete' && $method==='POST') { query('DELETE FROM bookings WHERE id=?',[value($p,'id',40)]); result(['ok'=>true]); }
+    }
+    reject('invalid',404);
+} catch (ApiException $e) { result(['error'=>$e->getMessage()],$e->getCode()); }
+catch (Throwable $e) { error_log('Shishka account: '.get_class($e).' at '.basename($e->getFile()).'#'.$e->getLine()); result(['error'=>'offline'],503); }
