@@ -1,0 +1,36 @@
+name: Connect shishka.shop
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shishka-domain
+  cancel-in-progress: false
+
+jobs:
+  connect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Configure shishka.shop
+        working-directory: shishka-site
+        run: node connect-domain.mjs
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SHISHKA_ZONE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Save public delegation details
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shishka-connection
+          path: shishka-site/domain-status.json
+          if-no-files-found: ignore
