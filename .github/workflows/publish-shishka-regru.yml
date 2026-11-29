@@ -1,0 +1,69 @@
+name: Publish Shishka to REG.RU
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'shishka-site/public/**'
+      - '.github/workflows/publish-shishka-regru.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: shishka-regru-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare files and public deployment receipt
+        run: |
+          cd shishka-site/public
+          jq -e '.service == "shishka-site" and .hosting == "reg.ru"' shishka-health.json > /dev/null
+          jq --arg revision "$GITHUB_SHA" '. + {revision: $revision}' shishka-health.json > "$RUNNER_TEMP/shishka-health.json"
+          cp "$RUNNER_TEMP/shishka-health.json" shishka-health.json
+      - name: Check REG.RU credentials
+        env:
+          FTP_USER: ${{ secrets.SHISHKA_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.SHISHKA_FTP_PASSWORD }}
+        run: |
+          if [[ -z "$FTP_USER" || -z "$FTP_PASSWORD" ]]; then
+            echo "::error::Add SHISHKA_FTP_USER and SHISHKA_FTP_PASSWORD in GitHub Actions secrets, then rerun this job."
+            exit 1
+          fi
+      - name: Install FTPS client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lftp
+      - name: Upload the public directory over FTPS
+        env:
+          FTP_USER: ${{ secrets.SHISHKA_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.SHISHKA_FTP_PASSWORD }}
+        run: |
+          [[ "$FTP_USER" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "::error::Invalid REG.RU FTP username"; exit 1; }
+          lftp --norc <<LFTP
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ssl:verify-certificate yes
+          set ssl:check-hostname yes
+          set xfer:use-temp-file yes
+          open --env-password --user "$FTP_USER" ftp://server244.hosting.reg.ru
+          mirror --reverse --transfer-all --no-perms --no-symlinks shishka-site/public/ .
+          bye
+          LFTP
+      - name: Verify the revision served by shishka.shop
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --retry 4 --retry-all-errors --retry-delay 3 \
+            "https://shishka.shop/shishka-health.json?revision=$GITHUB_SHA" | \
+            jq -e --arg revision "$GITHUB_SHA" '.service == "shishka-site" and .hosting == "reg.ru" and .revision == $revision'

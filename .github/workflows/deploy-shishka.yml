@@ -1,11 +1,5 @@
 name: Deploy Shishka to Cloudflare
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'shishka-site/**'
-      - '.github/workflows/deploy-shishka.yml'
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: read
