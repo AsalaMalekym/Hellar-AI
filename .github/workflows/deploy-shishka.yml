@@ -1,0 +1,70 @@
+name: Deploy Shishka to Cloudflare
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'shishka-site/**'
+      - '.github/workflows/deploy-shishka.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shishka-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        working-directory: shishka-site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate Worker and domain setup
+        run: |
+          node --check worker.mjs
+          node --check connect-domain.mjs
+          npx --yes wrangler@4.92.0 deploy --dry-run
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+      - name: Publish shishka-site
+        run: npx --yes wrangler@4.92.0 deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+      - name: Check deployed Worker
+        run: |
+          account_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          subdomain=$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$account_url" | jq -er '.result.subdomain | select(test("^[a-z0-9-]+$"))')
+          health_url="https://shishka-site.$subdomain.workers.dev/health"
+          curl --fail --silent --show-error --retry 7 --retry-all-errors --retry-delay 4 "$health_url" | jq -e '.service == "shishka-site" and .status == "ok"'
+          echo "$health_url" > worker-url.txt
+          echo "$health_url" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Configure shishka.shop
+        run: node connect-domain.mjs
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Save public connection details
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shishka-connection
+          path: |
+            shishka-site/worker-url.txt
+            shishka-site/domain-status.json
+          if-no-files-found: ignore
