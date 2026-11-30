@@ -14,7 +14,7 @@
   document.body.append(dialog);
   let layout=[],availability=null,selected='',csrf='',sequence=0,loadingLayout=null,refreshTimer=null;
   let sending=false,receipt=null,attempt=null,myOpen=false,focusBack=null;
-  let mailVisit='',mailAction='',reminder=false;
+  let mailVisit='',mailAction='',reminder=false,offerEnd='';
   const errorText={closed:'Вне часов работы',past:'Выберите будущее время',invalid:'Проверьте дату и время',overlap:'Место только что заняли. Выберите другое время.',guests:'Укажите количество гостей',limit:'Попробуйте позже',login:'Для бронирования войдите в аккаунт.',missing:'Нет данных о занятости'};
   const draftKey='shishka.visit.draft',editKey='shishka.visit.edit';
   function readDraft(key){try{return JSON.parse(sessionStorage.getItem(key));}catch{return null;}}
@@ -65,7 +65,7 @@
     $('floor-party').onchange=()=>{receipt=null;attempt=null;paint();};
     $('floor-close').onclick=()=>{if(!sending)dialog.close();};
     $('floor-my').onclick=()=>{myOpen=!myOpen;showMine();};
-    for(const id of ['floor-date','floor-from','floor-to']) $(id).oninput=()=>{receipt=null;attempt=null;refresh(true);};
+    for(const id of ['floor-date','floor-from','floor-to']) $(id).oninput=()=>{offerEnd='';receipt=null;attempt=null;refresh(true);};
     $('floor-places').onclick=e=>{
       const b=e.target.closest('[data-table]');if(!b||sending)return;
       selected=b.dataset.table;receipt=null;attempt=null;note('');paint();
@@ -133,7 +133,7 @@
       for(const option of r.options){
         const button=document.createElement('button');button.type='button';button.className='floor-text-button';
         button.textContent=option.label+' · '+option.start+' – '+(option.end.slice(0,10)===option.start.slice(0,10)?option.end.slice(11):option.end);
-        button.onclick=()=>{selected=option.table;$('floor-date').value=option.start.slice(0,10);$('floor-from').value=option.start.slice(11);$('floor-to').value=option.end.slice(11);receipt=null;attempt=null;refresh(true);};
+        button.onclick=()=>{offerEnd='';selected=option.table;$('floor-date').value=option.start.slice(0,10);$('floor-from').value=option.start.slice(11);$('floor-to').value=option.end.slice(11);receipt=null;attempt=null;refresh(true);};
         host.append(button);
       }
     }catch{if(host.isConnected)host.textContent=t('Данные временно недоступны');}
@@ -186,7 +186,7 @@
     form.onsubmit=e=>{e.preventDefault();submitReservation(form,p);};
   }
   function loginForPlace(){
-    writeDraft(draftKey,{...slot(),table:selected,guests:Number($('floor-party').value)});
+    writeDraft(draftKey,{...slot(),table:selected,guests:Number($('floor-party').value),offerEnd});
     if(/\/account\.(?:html|php)$/.test(location.pathname)){dialog.close();window.dispatchEvent(new Event('floor-login'));}
     else location.assign('account.html#booking');
   }
@@ -263,6 +263,16 @@
   }
   function open(opts={}){
     if(dialog.open)return;
+    offerEnd=opts.offerEnd||'';
+    if(offerEnd){
+      const n=moscowNow(),now=n.date+' '+n.time;
+      if(offerEnd<=now)offerEnd='';
+      else if(opts.date+' '+opts.from<=now){
+        const next=moscowNow(new Date(Date.now()+60000));
+        const from=next.date+' '+next.time<offerEnd?next:n;
+        opts={...opts,date:from.date,from:from.time};
+      }
+    }
     mailVisit=opts.highlight||'';mailAction=opts.intent||'';reminder=false;
     selected=opts.table||'';availability=null;receipt=null;attempt=null;myOpen=false;focusBack=document.activeElement;
     const s={...defaults(),...opts};createModal(s);dialog.showModal();dialog.scrollTop=0;paint();
@@ -287,11 +297,8 @@
     const params=new URLSearchParams(location.hash.slice(9)),stamp=/^\d{4}-\d{2}-\d{2} (?:[01]\d|2[0-3]):[0-5]\d$/;
     const start=params.get('start'),end=params.get('end'),table=params.get('table'),guests=Number(params.get('guests'));
     if(!stamp.test(start)||!stamp.test(end)||end<=start||!/^\w{1,32}$/.test(table)||!Number.isInteger(guests)||guests<1||guests>6)return;
-    const n=moscowNow(),now=n.date+' '+n.time;
-    if(dialog.open)dialog.close();
-    if(end<=now){open();note('Выберите будущее время');return;}
-    const from=start<now?now:start;
-    open({date:from.slice(0,10),from:from.slice(11),to:end.slice(11),table,guests});
+    if(dialog.open){clearInterval(refreshTimer);dialog.close();}
+    open({date:start.slice(0,10),from:start.slice(11),to:end.slice(11),table,guests,offerEnd:end});
   }
   if(!/\/account\.(?:html|php)$/.test(location.pathname)){
     ui.ready.then(openBookingLink);

@@ -173,6 +173,18 @@ def check_browser(site, mailbox):
         assert shown("#floor-details h3").text=="Камин" and shown("#floor-party").get_attribute("value")=="2"
         click("#floor-form [type=submit]")
         shown("#floor-again")
+        # Resume a mail offer after the sign-in screen has outlasted its initial start minute.
+        now=datetime.now(ZoneInfo("Europe/Moscow"))
+        earlier=now-timedelta(minutes=5)
+        until=now+timedelta(hours=1)
+        driver.execute_script("sessionStorage.setItem('shishka.visit.draft',JSON.stringify(arguments[0]))",
+                              dict(table="trio",guests=2,date=earlier.strftime("%Y-%m-%d"),**{"from":earlier.strftime("%H:%M")},
+                                   to=until.strftime("%H:%M"),offerEnd=until.strftime("%Y-%m-%d %H:%M")))
+        driver.get(site+"/account.html#booking")
+        shown("#floor-form")
+        restored=shown("#floor-date").get_attribute("value")+" "+shown("#floor-from").get_attribute("value")
+        assert restored>=now.strftime("%Y-%m-%d %H:%M")
+        assert shown("#floor-to").get_attribute("value")==until.strftime("%H:%M")
         driver.delete_all_cookies()
         driver.get(site+"/index.php")
         shown("#site-entry")
