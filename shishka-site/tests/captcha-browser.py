@@ -61,6 +61,7 @@ def check_browser(site, mailbox):
         assert missing==[[422,"captcha"],[422,"captcha"]]
         driver.get(site+"/#menu")
         shown("#menu-search")
+        assert shown(".hero-hours").text == "Ежедневно · 11:00–23:00"
         driver.get(deep_link)
         click("#user-button")
         click("#switch-auth")

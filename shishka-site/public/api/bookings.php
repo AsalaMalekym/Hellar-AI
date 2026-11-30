@@ -40,6 +40,8 @@ function bookingRows($start,$end) {
         WHERE b.start_at<? AND b.end_at>? ORDER BY b.start_at,b.label',[$end,$start])->fetchAll();
 }
 function floorAvailability($p,$user) {
+    $initial=($p['initial']??'')==='1'?nextVisitSlot(venueNow()):null;
+    if($initial)$p=$initial;
     [$start,$end]=visitPeriod($p);
     $admin=$user && (int)$user['admin']===1;
     $tables=[];
@@ -51,7 +53,7 @@ function floorAvailability($p,$user) {
         $tables[$key]['busy']=true;
         if ($admin) $tables[$key]['bookings'][]=$b;
     }
-    return ['tables'=>$tables,'withinHours'=>duringHours($start,$end),'admin'=>(bool)$admin,'signedIn'=>(bool)$user,'csrf'=>$_SESSION['csrf']];
+    return ['tables'=>$tables,'slot'=>$initial,'withinHours'=>duringHours($start,$end),'admin'=>(bool)$admin,'signedIn'=>(bool)$user,'csrf'=>$_SESSION['csrf']];
 }
 function saveBooking($p,$visitor=null) {
     [$start,$end]=visitPeriod($p);

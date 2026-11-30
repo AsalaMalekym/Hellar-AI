@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
 <link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=visit2"><link rel="stylesheet" href="floor.css?v=visits4">
-<script src="visit-languages.js?v=2"></script><script src="preferences.js?v=visits4"></script><script src="floor.js?v=visits4" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=visit2" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=visits4" defer></script>
+<script src="visit-languages.js?v=2"></script><script src="preferences.js?v=visits4"></script><script src="floor.js?v=hours1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=visit2" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=visits4" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">

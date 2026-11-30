@@ -6,7 +6,7 @@ function venueNow(){return new DateTimeImmutable('now',new DateTimeZone('Europe/
 function weeklyHours(){
     $row=one("SELECT v FROM venue_settings WHERE k='hours'");
     if($row)return json_decode($row['v'],true);
-    return null;
+    return array_fill(0,7,['11:00','23:00']);
 }
 function saveHours($p){
     $week=$p['week']??null;
@@ -37,6 +37,17 @@ function openingWindows($week,$start,$end){
 function duringHours($start,$end){
     foreach(openingWindows(weeklyHours(),$start,$end) as [$a,$b])if($a<=$start && $end<=$b)return true;
     return false;
+}
+function nextVisitSlot(DateTimeImmutable $now){
+    $start=$now->setTimestamp((int)(ceil(($now->getTimestamp()+60)/1800)*1800));
+    $stamp=$start->format('Y-m-d H:i');
+    foreach(openingWindows(weeklyHours(),$stamp,$start->modify('+7 days')->format('Y-m-d H:i')) as [$open,$close]){
+        $from=max($stamp,$open);
+        if($from>=$close)continue;
+        $to=min($close,(new DateTimeImmutable($from,$now->getTimezone()))->modify('+2 hours')->format('Y-m-d H:i'));
+        return ['date'=>substr($from,0,10),'from'=>substr($from,11),'to'=>substr($to,11)];
+    }
+    return null;
 }
 function hoursInfo(){
     $week=weeklyHours();$now=venueNow();$stamp=$now->format('Y-m-d H:i');$next=null;$open=false;

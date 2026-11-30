@@ -77,12 +77,13 @@
   }
   function paint(){
     const st=slot();
-    $('floor-zone').textContent=t('Время по Москве')+(st.from&&st.to&&st.to<st.from?' · '+t('На следующий день'):'');
+    const closed=availability&&!availability.admin&&!availability.withinHours;
+    $('floor-zone').textContent=t('Время по Москве')+(st.from&&st.to&&st.to<st.from?' · '+t('На следующий день'):'')+(closed?' · '+t('Вне часов работы'):'');
     for(const place of layout){
       const b=dialog.querySelector('[data-table="'+place.id+'"]');if(!b)continue;
-      const entry=availability?.tables[place.id];const status=entry?(entry.busy?'busy':'free'):'unknown';
+      const entry=availability?.tables[place.id];const status=closed?'closed':entry?(entry.busy?'busy':'free'):'unknown';
       b.dataset.state=status;b.setAttribute('aria-pressed',String(selected===place.id));
-      b.setAttribute('aria-label',place.label+', '+t('Мест')+' '+place.seats+', '+t(entry?(entry.busy?'Занято':'Свободно'):'Нет данных о занятости'));
+      b.setAttribute('aria-label',place.label+', '+t('Мест')+' '+place.seats+', '+t(closed?'Вне часов работы':entry?(entry.busy?'Занято':'Свободно'):'Нет данных о занятости'));
     }
     $('floor-my').hidden=!availability?.signedIn;
     if(!availability?.signedIn){myOpen=false;$('floor-mine').hidden=true;}
@@ -94,7 +95,7 @@
       layout=await loadingLayout;
     }
   }
-  async function refresh(reset=false){
+  async function refresh(reset=false,initial=false){
     const seq=++sequence,s=slot();
     if(reset){availability=null;note('');paint();}
     if(!valid(s)){availability=null;paint();note('Проверьте дату и время');return;}
@@ -102,8 +103,13 @@
       await loadLayout();
       if(!dialog.open||seq!==sequence)return;
       if(!$('floor-places').children.length){placeButtons();paint();}
-      const data=await request('floor',s);
+      const data=await request('floor',initial?{...s,initial:'1'}:s);
       if(!dialog.open||seq!==sequence)return;
+      if(data.slot){
+        $('floor-date').value=data.slot.date;
+        $('floor-from').value=data.slot.from;
+        $('floor-to').value=data.slot.to;
+      }
       csrf=data.csrf;
       const changed=!availability||JSON.stringify(availability)!==JSON.stringify(data);
       if(!availability)note('');availability=data;if(changed)paint();
@@ -141,7 +147,7 @@
     if(!p){box.innerHTML='<div class="floor-intro">'+icon('room')+'<h3>'+msg('Выберите место на схеме')+'</h3></div>'+(!availability?'<button class="floor-text-button" id="floor-retry">'+msg('Обновить')+'</button>':'');retry();return;}
     let html='<h3>'+esc(p.label)+'</h3><p class="floor-sub">'+msg('Мест')+' · '+p.seats+'</p>';
     if(!state){box.innerHTML=html+'<p class="floor-sub">'+msg('Нет данных о занятости')+'</p><button class="floor-text-button" id="floor-retry">'+msg('Обновить')+'</button>';retry();return;}
-    html+='<p class="floor-status"><i class="'+(state.busy?'busy':'free')+'"></i>'+msg(state.busy?'Место занято на выбранное время.':'Место свободно на выбранное время.')+'</p>';
+    if(availability.admin||availability.withinHours)html+='<p class="floor-status"><i class="'+(state.busy?'busy':'free')+'"></i>'+msg(state.busy?'Место занято на выбранное время.':'Место свободно на выбранное время.')+'</p>';
     const tooSmall=Number($('floor-party').value)>p.seats;
     if(state.busy||tooSmall||(!availability.admin&&!availability.withinHours)){
       if(tooSmall)html+='<p>'+msg('Недостаточно мест')+'</p>';
@@ -234,7 +240,7 @@
     selected=opts.table||'';availability=null;receipt=null;attempt=null;myOpen=false;focusBack=document.activeElement;
     const s={...defaults(),...opts};createModal(s);dialog.showModal();dialog.scrollTop=0;paint();
     const mineBox=$('floor-mine');
-    refresh().then(()=>{if(opts.mine&&dialog.open&&mineBox.isConnected&&availability?.signedIn){myOpen=true;showMine();}});
+    refresh(false,!opts.date&&!opts.from&&!opts.to).then(()=>{if(opts.mine&&dialog.open&&mineBox.isConnected&&availability?.signedIn){myOpen=true;showMine();}});
     refreshTimer=setInterval(()=>{if(!document.hidden&&!sending)refresh();},30000);
   }
   function resume(){const d=readDraft(draftKey);writeDraft(draftKey,null);open(d||{});}

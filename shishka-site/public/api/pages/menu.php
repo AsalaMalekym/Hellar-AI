@@ -1,4 +1,10 @@
-<?php if (!defined('SHISHKA_PAGE')) { http_response_code(404); exit; } ?>
+<?php
+if (!defined('SHISHKA_PAGE')) { http_response_code(404); exit; }
+require_once __DIR__.'/../visit-tools.php';
+$week=weeklyHours();
+$daily=count(array_filter($week,static function($day)use($week){return $day!==$week[0];}))===0;
+$shift=$week[(int)venueNow()->format('N')-1];
+?>
 <!doctype html>
 <html lang="ru">
 <head>
@@ -9,11 +15,11 @@
   <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
   <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="style.css?v=visit2">
+  <link rel="stylesheet" href="style.css?v=hours1">
   <link rel="stylesheet" href="floor.css?v=visits4">
-  <script src="visit-languages.js?v=2"></script><script src="preferences.js?v=visits4"></script>
+  <script src="visit-languages.js?v=hours1"></script><script src="preferences.js?v=visits4"></script>
   <script src="catalog.js" defer></script>
-  <script src="floor.js?v=visits4" defer></script>
+  <script src="floor.js?v=hours1" defer></script>
   <script src="menu.js?v=visit2" defer></script>
 </head>
 <body id="top">
@@ -36,6 +42,7 @@
           <p class="overline"><span></span>Кальян-бар в Рязани</p>
           <h1 id="title">Шишка</h1>
           <p class="intro">Кальяны и чай под кирпичными сводами<br class="wide-only"> в центре Рязани.</p>
+          <p class="hero-hours"><span><?= $daily?'Ежедневно':'Сегодня' ?></span> · <?php if($shift): ?><bdi dir="ltr"><time><?= htmlspecialchars($shift[0]) ?></time>–<time><?= htmlspecialchars($shift[1]) ?></time></bdi><?php else: ?><span>Выходной</span><?php endif; ?></p>
           <div class="hero-actions"><a class="button gold" href="#booking" data-open-floor><i data-icon="calendar"></i>Забронировать столик</a><a class="button outline" href="#menu"><i data-icon="menu"></i>Смотреть меню</a><button type="button" class="button booking-route" data-route><i data-icon="route"></i>Как доехать</button></div>
         </div>
         <div class="hero-meta"><a href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener" class="rating" aria-label="Рейтинг 5,0, читать отзывы в Яндекс Картах"><img src="media/yandex-maps.png" alt="" width="22" height="22"><strong>5,0</strong><span class="star" aria-hidden="true">★</span><span>Яндекс Карты</span></a><span class="meta-rule"></span><a class="address-link" href="#contacts"><i data-icon="pin"></i>Краснорядская ул., 5</a></div>
