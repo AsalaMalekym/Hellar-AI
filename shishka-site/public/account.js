@@ -37,7 +37,7 @@
   let user=null,csrf='',connected=false, page='wallet',wallet=null,bookings=[],bookingSerial=0;
   let methods={yoo:{active:false,currencies:['RUB']},tbank:{active:false,currencies:['RUB']},cloud:{active:false,currencies:['RUB']}};
   const providerNames={yoo:'ЮKassa',tbank:'Т-Банк',cloud:'CloudPayments'};
-  const errors={'reset-link':'Ссылка недействительна. Запросите новую.',closed:'Вне часов работы',captcha:'Проверка браузера не прошла. Попробуйте ещё раз.',offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
+  const errors={'reset-link':'Ссылка недействительна. Запросите новую.',closed:'Вне часов работы',past:'Выберите будущее время',captcha:'Проверка браузера не прошла. Попробуйте ещё раз.',offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
   function notice(key,inSheet=false){const el=$(inSheet?'sheet-error':'feedback');el.textContent=key?t(key):'';el.hidden=!key;}
   function showError(e){if(e.message==='captcha-required')return;notice(errors[e.message]||errors.offline,sheet.open);}
   async function api(action,data,query='',retry=true) {
@@ -268,7 +268,7 @@
     $('booking-list').innerHTML=empty('Данные загружаются');
     try{const r=await api('bookings',undefined,'&date='+encodeURIComponent(date));
       if(serial!==bookingSerial)return;bookings=r.bookings;
-      $('booking-list').innerHTML=bookings.length?bookings.map(b=>'<div class="line-row"><div><b>'+msg('Столик')+' · '+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</small></div><div dir="auto">'+[t(statusText[b.status]||'Бронь'),Number(b.confirmed)?t('Визит подтверждён'):'',b.guest_name,b.email,b.guests?t('Гостей')+' '+b.guests:'',b.note].filter(Boolean).map(v=>'<small>'+esc(v)+'</small>').join('')+'</div>'+shiftButtons(b)+(['done','absent'].includes(b.status)?'':'<button class="acc-btn" data-edit="'+esc(b.id)+'">'+msg('Редактировать')+'</button>')+'</div>').join(''):empty('Броней на эту дату нет');
+      $('booking-list').innerHTML=bookings.length?bookings.map(b=>'<div class="line-row"><div><b>'+msg('Столик')+' · '+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</small></div><div dir="auto">'+[Number(b.walk_in)?t('Гости с улицы'):'',t(statusText[b.status]||'Бронь'),Number(b.confirmed)?t('Визит подтверждён'):'',b.guest_name,b.email,b.guests?t('Гостей')+' '+b.guests:'',b.note].filter(Boolean).map(v=>'<small>'+esc(v)+'</small>').join('')+'</div>'+shiftButtons(b)+(['done','absent'].includes(b.status)?'':'<button class="acc-btn" data-edit="'+esc(b.id)+'">'+msg('Редактировать')+'</button>')+'</div>').join(''):empty('Броней на эту дату нет');
     }catch(e){if(serial===bookingSerial)$('booking-list').innerHTML=empty('Данные временно недоступны');throw e;}
   }
   let tableNames;
@@ -285,6 +285,33 @@
     if(b)$('delete-book').onclick=()=>{openSheet('Подтвердить удаление?','<p>'+msg('Столик')+' '+esc(b.label)+' · '+esc(b.start_at)+'</p><div class="form-actions">'+button('Удалить','yes-delete',true)+button('Отмена','no-delete')+'</div>');$('no-delete').onclick=()=>bookForm(b);$('yes-delete').onclick=guarded($('yes-delete'),async()=>{await api('delete',{id:b.id});sheet.close();await loadBookings();});};
   }
   $('shift-today').onclick=()=>{$('book-date').value=today();loadBookings().catch(showError);};
+  async function walkInForm(preferred=''){
+    const info=await api('walk-in');
+    const tables=Object.entries(info.tables);
+    if(!info.close||tables.every(([,p])=>p.busy)){
+      openSheet('Гости с улицы','<p>'+msg(info.close?'Сейчас все столики заняты.':'Вне часов работы')+'</p>');return;
+    }
+    const options=tables.map(([id,p])=>'<option value="'+esc(id)+'" '+(p.busy?'disabled':'')+'>'+esc(p.label)+(p.busy?' · '+msg('Занято'):'')+'</option>').join('');
+    openSheet('Гости с улицы','<form><label>'+msg('Столик')+'<select name="table">'+options+'</select></label><p class="subtle" id="walk-limit" aria-live="polite"></p>'+
+      field('Гостей','guests','type="number" min="1" required step="1" value="1"')+
+      field('Окончание','until','type="datetime-local" required')+submit('Посадить гостей')+'</form>');
+    const f=content.querySelector('form'),fields=f.elements;
+    fields.table.value=tables.find(([id,p])=>id===preferred&&!p.busy)?.[0]||tables.find(([,p])=>!p.busy)[0];
+    const update=()=>{
+      const p=info.tables[fields.table.value];
+      $('walk-limit').textContent=t(p.next?'Следующая бронь':'Свободно до закрытия')+' · '+(p.until.slice(0,10)===info.now.slice(0,10)?p.until.slice(11):p.until);
+      fields.guests.max=String(p.seats);fields.guests.value=Math.min(Number(fields.guests.value)||1,p.seats);
+      fields.until.min=info.now.replace(' ','T');fields.until.max=p.until.replace(' ','T');fields.until.value=p.suggested.replace(' ','T');
+    };
+    update();fields.table.onchange=update;
+    const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+    onForm(async d=>{
+      try{await api('walk-in',{...d,until:d.until.replace('T',' '),requestId});}
+      catch(e){if(['closed','overlap','past'].includes(e.message))await walkInForm(d.table);throw e;}
+      $('book-date').value=today();sheet.close();await loadBookings();notice('Гости пришли');
+    });
+  }
+  $('walk-in').onclick=guarded($('walk-in'),()=>walkInForm());
   $('edit-hours').onclick=guarded($('edit-hours'),async()=>{
     const {week}=await api('hours');
     const days=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(ui.prefs.lang,{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i))));

@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'||!getenv('SHISHKA_PRIVATE_DIR'))exit(2);
 define('SHISHKA_API',true);
 $api=__DIR__.'/../public/api/';
 $_SERVER['DOCUMENT_ROOT']=realpath(__DIR__.'/../public');
-foreach(['core','bookings','visit-tools','stock','registration','recovery','visit-notifications'] as $module)require $api.$module.'.php';
+foreach(['core','bookings','visit-tools','stock','registration','recovery','visit-notifications','seating'] as $module)require $api.$module.'.php';
 $now=venueNow();$date=$now->modify('+2 days')->format('Y-m-d');$u=['id'=>'fixture'];
 assert(weeklyHours()===array_fill(0,7,['11:00','23:00']));
 assert(duringHours($date.' 11:00',$date.' 23:00'));
@@ -19,12 +19,32 @@ $b=saveBooking($period+['requestId'=>bin2hex(random_bytes(16))],$u);
 $r=suggestPlaces($period);$places=array_column($r['options'],null,'table');
 assert(isset($places['fireplace']) && $places['fireplace']['start']===$date.' 20:00');
 assert($r['options'][0]['start']===$date.' 18:00' && $r['options'][0]['seats']>=2);
+query("INSERT INTO users(id,login,hash,name,theme,lang,currency) VALUES('waiting','waiting@example.invalid','x','Waiting','dark','en','RUB')");
+$guest=['id'=>'waiting'];
+$wait=joinWaitlist($period,$guest);
+assert(joinWaitlist($period,$guest)['id']===$wait['id'] && count(myWaitlist($guest))===1);
+assert(dispatchWaitlist()===['sent'=>0,'errors'=>0]);
+$arrival=new DateTimeImmutable($date.' 16:00',$now->getTimezone());
+$tables=walkInAvailability($arrival)['tables'];
+assert(!$tables['fireplace']['busy'] && $tables['fireplace']['next']===$date.' 18:00');
+$walk=['requestId'=>bin2hex(random_bytes(16)),'table'=>'fireplace','guests'=>3,'until'=>$date.' 18:00'];
+try{seatWalkIn(array_merge($walk,['until'=>$date.' 18:01']),$arrival);throw new Exception('overlapping walk-in accepted');}
+catch(ApiException $e){assert($e->getMessage()==='overlap');}
+assert(seatWalkIn($walk,$arrival)===seatWalkIn($walk,$arrival->modify('+1 minute')));
+assert(walkInAvailability($arrival)['tables']['fireplace']['busy']);
+$seated=bookingRows($date.' 16:00',$date.' 16:01')[0];assert($seated['status']==='arrived'&&(int)$seated['walk_in']===1);
+try{saveBooking(array_merge($period,['from'=>'17:00','to'=>'18:00','requestId'=>bin2hex(random_bytes(16))]),$guest);throw new Exception('double booking accepted');}
+catch(ApiException $e){assert($e->getMessage()==='overlap');}
+removeBooking($walk['requestId']);
+removeBooking($b['id'],$guest['id']);assert(dispatchWaitlist()['sent']===0);
 saveHours(['week'=>array_fill(0,7,['18:00','02:00'])]);
 assert(duringHours($date.' 23:00',parseDate($date)->modify('+1 day')->format('Y-m-d').' 01:00'));
 assert(!duringHours($date.' 09:00',$date.' 10:00'));
 assert(bookingRows($date.' 17:59',$date.' 20:01')[0]['status']==='booked');
 query("UPDATE bookings SET start_at=?,end_at=? WHERE id=?",[$now->modify('-1 hour')->format('Y-m-d H:i'),$now->modify('+1 hour')->format('Y-m-d H:i'),$b['id']]);
 changeVisitStatus(['id'=>$b['id'],'status'=>'arrived']);changeVisitStatus(['id'=>$b['id'],'status'=>'done']);
+assert(dispatchWaitlist('fireplace')===['sent'=>1,'errors'=>0]);assert(dispatchWaitlist('fireplace')['sent']===0);
+assert(!myWaitlist($guest));
 assert(!occupiedPeriods($now->format('Y-m-d H:i'),$now->modify('+1 hour')->format('Y-m-d H:i')));
 saveHours(['week'=>array_fill(0,7,['00:00','00:00'])]);
 $a=$now->modify('+1 hour');$z=$a->modify('+30 minutes');

@@ -42,6 +42,9 @@ function db() {
         CREATE INDEX IF NOT EXISTS reset_owner ON password_resets(owner);
         CREATE TABLE IF NOT EXISTS password_versions(owner TEXT PRIMARY KEY REFERENCES users(id),version INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS venue_settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS waitlist(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,place TEXT NOT NULL,start_at TEXT NOT NULL,end_at TEXT NOT NULL,guests INTEGER NOT NULL,retry_at INTEGER NOT NULL DEFAULT 0,sent INTEGER NOT NULL DEFAULT 0,UNIQUE(owner,place,start_at,end_at));
+        CREATE INDEX IF NOT EXISTS waitlist_due ON waitlist(sent,place,end_at);
+        CREATE TABLE IF NOT EXISTS walk_ins(booking TEXT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS visit_state(booking TEXT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,status TEXT NOT NULL DEFAULT 'booked',ended_at TEXT,remind INTEGER NOT NULL DEFAULT 0,confirmed INTEGER NOT NULL DEFAULT 0,delivery TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS stock_alert_reads(owner TEXT NOT NULL REFERENCES users(id),item_key TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(owner,item_key));
         CREATE TABLE IF NOT EXISTS stock_alerts(item_key TEXT PRIMARY KEY,warehouse TEXT NOT NULL,material TEXT NOT NULL,quantity REAL NOT NULL,minimum REAL NOT NULL,unit TEXT NOT NULL,created INTEGER NOT NULL);

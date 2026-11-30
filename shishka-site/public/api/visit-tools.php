@@ -103,7 +103,7 @@ function changeVisitStatus($p){
     $id=value($p,'id',40);$next=value($p,'status',12);
     if(!in_array($next,['arrived','done','absent'],true))reject('invalid');
     return transaction(function()use($id,$next){
-        $row=one("SELECT b.start_at,b.end_at,coalesce(s.status,'booked') AS status FROM bookings b LEFT JOIN visit_state s ON s.booking=b.id WHERE b.id=?",[$id]);
+        $row=one("SELECT b.label,b.start_at,b.end_at,coalesce(s.status,'booked') AS status FROM bookings b LEFT JOIN visit_state s ON s.booking=b.id WHERE b.id=?",[$id]);
         if(!$row)reject('missing',404);
         if($row['status']===$next)return ['ok'=>true];
         $now=venueNow()->format('Y-m-d H:i');
@@ -111,6 +111,7 @@ function changeVisitStatus($p){
         if(!$allowed||$now<$row['start_at']||($next==='arrived' && $now>=$row['end_at']))reject('invalid',409);
         $ended=$next==='done'?min($row['end_at'],$now):null;
         query('INSERT INTO visit_state(booking,status,ended_at) VALUES(?,?,?) ON CONFLICT(booking) DO UPDATE SET status=excluded.status, ended_at=excluded.ended_at',[$id,$next,$ended]);
+        if($next==='done'||$next==='absent')notifyReleasedPlace($row['label']);
         return ['ok'=>true];
     });
 }

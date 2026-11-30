@@ -9,6 +9,8 @@ require __DIR__.'/registration.php';
 require __DIR__.'/payments.php';
 require __DIR__.'/recovery.php';
 require __DIR__.'/visit-tools.php';
+require __DIR__.'/bookings.php';
+require __DIR__.'/seating.php';
 require __DIR__.'/visit-notifications.php';
 try{
     $auth=stockReadFile('dispatch');
@@ -20,7 +22,8 @@ try{
     $row=one("SELECT v FROM venue_settings WHERE k='last_tick'");
     if(($row['v']??'')!==$auth['digest']){
         updateStockAlerts();$result=dispatchReminders();
-        if($result['errors']){http_response_code(503);exit;}
+        $offered=dispatchWaitlist();
+        if($result['errors']||$offered['errors']){http_response_code(503);exit;}
         query("INSERT INTO venue_settings VALUES('last_tick',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",[$auth['digest']]);
     }
     http_response_code(204);

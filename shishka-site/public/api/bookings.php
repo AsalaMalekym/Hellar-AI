@@ -35,7 +35,7 @@ function visitPeriod($p) {
     return [$date->format('Y-m-d').' '.$from,($to<$from?$date->modify('+1 day'):$date)->format('Y-m-d').' '.$to];
 }
 function bookingRows($start,$end) {
-    return query('SELECT b.id,b.label,b.start_at,b.end_at,b.note,d.guests,u.name AS guest_name,u.login AS email,coalesce(s.status,\'booked\') AS status,coalesce(s.confirmed,0) AS confirmed,s.ended_at
+    return query('SELECT b.id,b.label,b.start_at,b.end_at,b.note,d.guests,u.name AS guest_name,u.login AS email,coalesce(s.status,\'booked\') AS status,coalesce(s.confirmed,0) AS confirmed,s.ended_at,EXISTS(SELECT 1 FROM walk_ins w WHERE w.booking=b.id) AS walk_in
         FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id LEFT JOIN users u ON u.id=d.owner LEFT JOIN visit_state s ON s.booking=b.id
         WHERE b.start_at<? AND b.end_at>? ORDER BY b.start_at,b.label',[$end,$start])->fetchAll();
 }
@@ -46,6 +46,11 @@ function floorAvailability($p,$user) {
     $admin=$user && (int)$user['admin']===1;
     $tables=[];
     foreach (roomLayout() as $id=>$table) $tables[$id]=$admin?['busy'=>false,'bookings'=>[]]:['busy'=>false];
+    if($user&&!$admin){
+        foreach(query('SELECT id,place FROM waitlist WHERE owner=? AND start_at=? AND end_at=? AND sent=0',[$user['id'],$start,$end]) as $w){
+            if(isset($tables[$w['place']]))$tables[$w['place']]['waiting']=$w['id'];
+        }
+    }
     $rows=$admin?array_filter(bookingRows($start,$end),static function($r)use($start){return $r['status']!=='absent'&&($r['ended_at']??$r['end_at'])>$start;}):occupiedPeriods($start,$end);
     foreach ($rows as $b) {
         $key=bookingTableKey($b['label']);
@@ -106,11 +111,26 @@ function saveBooking($p,$visitor=null) {
             ON CONFLICT(booking_id) DO UPDATE SET guests=excluded.guests',[$bookingId,$visitor['id']??null,$guests,$requestId]);
         if($remind)query('INSERT INTO visit_state(booking,remind) VALUES(?,1)',[$bookingId]);
         if($id && $stored && ($stored['start_at']!==$start || $stored['label']!==$label || $stored['end_at']!==$end))query("UPDATE visit_state SET confirmed=0,delivery='' WHERE booking=?",[$id]);
+        if($id && ($stored['start_at']!==$start || $stored['end_at']!==$end || $stored['label']!==$label))notifyReleasedPlace($stored['label']);
+        if($visitor)query('DELETE FROM waitlist WHERE owner=? AND place=? AND start_at<=? AND end_at=?',[$visitor['id'],$key,$start,$end]);
         return ['ok'=>true,'id'=>$bookingId];
     });
 }
 function myVisits($user) {
     $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d H:i');
     $rows=query( "SELECT b.id,b.label,b.start_at,b.end_at,d.guests,coalesce(s.confirmed,0) AS confirmed,coalesce(s.status,'booked') AS status FROM bookings b JOIN booking_details d ON d.booking_id=b.id LEFT JOIN visit_state s ON s.booking=b.id WHERE d.owner=? AND b.end_at>? AND coalesce(s.status,'booked') IN ('booked','arrived') ORDER BY b.start_at" ,[$user['id'],$now])->fetchAll();
-    return ['bookings'=>$rows];
+    return ['bookings'=>$rows,'waitlist'=>myWaitlist($user)];
+}
+function removeBooking($id,$owner=null){
+    $label=transaction(function()use($id,$owner){
+        $row=one('SELECT label FROM bookings WHERE id=?',[$id]);
+        if(!$row)return null;
+        $sql='DELETE FROM bookings WHERE id=?';$args=[$id];
+        if($owner!==null){
+            $sql.=" AND id IN (SELECT booking_id FROM booking_details WHERE owner=?) AND NOT EXISTS(SELECT 1 FROM visit_state WHERE booking=bookings.id AND status<>'booked')";
+            $args[]=$owner;
+        }
+        return query($sql,$args)->rowCount()?$row['label']:null;
+    });
+    notifyReleasedPlace($label);
 }

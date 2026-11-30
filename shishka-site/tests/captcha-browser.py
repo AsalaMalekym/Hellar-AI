@@ -3,12 +3,16 @@ import os
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import time
 from email import message_from_bytes
+from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 from urllib.request import urlopen
+from zoneinfo import ZoneInfo
 
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
@@ -125,6 +129,50 @@ def check_browser(site, mailbox):
         fill("password","unused-password-789")
         click("#sheet-content [type=submit]")
         wait.until(lambda d:"Ссылка недействительна" in d.find_element(By.ID,"sheet-error").text)
+        now=datetime.now(ZoneInfo("Europe/Moscow"))
+        date=(now+timedelta(days=2)).date().isoformat()
+        start=date+" 18:00"
+        end=date+" 20:00"
+        database=mailbox.parent/"private"/"account.sqlite"
+        with sqlite3.connect(database) as db:
+            db.execute("INSERT INTO bookings VALUES(?,?,?,?,?,?)",("a"*32,"Камин","fireplace",start,end,""))
+            db.execute("INSERT INTO venue_settings(k,v) VALUES('hours',?)",('['+','.join(['["00:00","00:00"]']*7)+']',))
+        params=urlencode(dict(table="fireplace",start=start,end=end,guests=2))
+        driver.get(site+"/#booking?"+params)
+        click("#wait-toggle")
+        wait.until(lambda d:"Сообщим" in d.find_element(By.ID,"floor-notice").text)
+        click("#floor-my")
+        click("#floor-mine [data-leave]")
+        wait.until(lambda d:not d.find_elements(By.CSS_SELECTOR,"#floor-mine [data-leave]"))
+        click("#wait-toggle")
+        wait.until(lambda d:"Убрать" in d.find_element(By.ID,"wait-toggle").text)
+        with sqlite3.connect(database) as db:
+            db.execute("UPDATE users SET admin=1 WHERE login='guest@example.invalid'")
+        driver.get(site+"/account.html#admin")
+        click("#walk-in")
+        shown("#walk-limit")
+        click("#sheet-content [type=submit]")
+        wait.until(lambda d:"Гости с улицы" in d.find_element(By.ID,"booking-list").text)
+        removed=driver.execute_async_script("""
+            const done=arguments[0];
+            (async()=>{
+              const state=await (await fetch('/api/index.php?action=state')).json();
+              return (await fetch('/api/index.php?action=delete',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({id:'a'.repeat(32)})})).ok;
+            })().then(done).catch(()=>done(false));
+        """)
+        assert removed
+        def offered_link():
+            message=message_from_bytes(mailbox.read_bytes())
+            body=message.get_payload(decode=True) or b""
+            return re.search(rb"https://shishka\.shop/(#booking\?[^\s]+)",body)
+        offer=wait.until(lambda _:offered_link())
+        with sqlite3.connect(database) as db:
+            db.execute("UPDATE users SET admin=0 WHERE login='guest@example.invalid'")
+        driver.get(site+"/"+offer.group(1).decode())
+        shown("#floor-form")
+        assert shown("#floor-details h3").text=="Камин" and shown("#floor-party").get_attribute("value")=="2"
+        click("#floor-form [type=submit]")
+        shown("#floor-again")
         driver.delete_all_cookies()
         driver.get(site+"/index.php")
         shown("#site-entry")

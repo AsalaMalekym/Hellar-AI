@@ -13,6 +13,7 @@ require __DIR__.'/registration.php';
 require __DIR__.'/recovery.php';
 require __DIR__.'/bookings.php';
 require __DIR__.'/visit-tools.php';
+require __DIR__.'/seating.php';
 try {
     $action=$_GET['action']??'state';
     if (!is_string($action)) reject('invalid');
@@ -59,6 +60,15 @@ try {
     if($method==='GET' && $action==='hours')result(hoursInfo());
     if($method==='GET' && $action==='suggestions')result(suggestPlaces($_GET));
     if (!$u) reject('login',401);
+    if($action==='waitlist' && $method==='POST')result(joinWaitlist($p,$u));
+    if($action==='leave-waitlist' && $method==='POST'){
+        query('DELETE FROM waitlist WHERE id=? AND owner=?',[value($p,'id',32),$u['id']]);
+        result(['ok'=>true]);
+    }
+    if($action==='walk-in'){
+        if(!(int)$u['admin'])reject('denied',403);
+        result($method==='GET'?walkInAvailability(venueNow()):seatWalkIn($p));
+    }
     if(in_array($action,['stock-alerts','stock-read'],true)){
         if(!(int)$u['admin'])reject('denied',403);
         require __DIR__.'/visit-notifications.php';
@@ -91,7 +101,7 @@ try {
     if ($method==='GET' && $action==='my-visits') result(myVisits($u));
     if ($method==='POST' && $action==='cancel-visit') {
         $id=value($p,'id',40);
-        query("DELETE FROM bookings WHERE id=? AND id IN (SELECT booking_id FROM booking_details WHERE owner=?) AND NOT EXISTS (SELECT 1 FROM visit_state WHERE booking=bookings.id AND status<>'booked')",[$id,$u['id']]);
+        removeBooking($id,$u['id']);
         result(['ok'=>true]);
     }
     if ($method==='POST' && $action==='logout') { $entry=$_SESSION['enteredUntil']; $_SESSION=[]; session_regenerate_id(true); $_SESSION=['enteredUntil'=>$entry,'csrf'=>bin2hex(random_bytes(24))]; result(['ok'=>true]); }
@@ -132,7 +142,7 @@ try {
             result(['bookings'=>$list]);
         }
         if ($action==='book' && $method==='POST') result(saveBooking($p));
-        if ($action==='delete' && $method==='POST') { query('DELETE FROM bookings WHERE id=?',[value($p,'id',40)]); result(['ok'=>true]); }
+        if ($action==='delete' && $method==='POST') { removeBooking(value($p,'id',40)); result(['ok'=>true]); }
     }
     reject('invalid',404);
 } catch (ApiException $e) { result(['error'=>$e->getMessage()],$e->getCode()); }

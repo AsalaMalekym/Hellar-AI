@@ -17,9 +17,9 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=hours1">
   <link rel="stylesheet" href="floor.css?v=visits4">
-  <script src="visit-languages.js?v=hours1"></script><script src="preferences.js?v=visits4"></script>
+  <script src="visit-languages.js?v=hours1"></script><script src="preferences.js?v=seating1"></script>
   <script src="catalog.js" defer></script>
-  <script src="floor.js?v=hours1" defer></script>
+  <script src="floor.js?v=seating1" defer></script>
   <script src="menu.js?v=visit2" defer></script>
 </head>
 <body id="top">
