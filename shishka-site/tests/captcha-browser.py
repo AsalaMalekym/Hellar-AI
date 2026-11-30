@@ -145,7 +145,7 @@ def check_browser(site, mailbox):
         click("#floor-mine [data-leave]")
         wait.until(lambda d:not d.find_elements(By.CSS_SELECTOR,"#floor-mine [data-leave]"))
         click("#wait-toggle")
-        wait.until(lambda d:"Убрать" in d.find_element(By.ID,"wait-toggle").text)
+        wait.until(conditions.text_to_be_present_in_element((By.ID,"wait-toggle"),"Убрать"))
         with sqlite3.connect(database) as db:
             db.execute("UPDATE users SET admin=1 WHERE login='guest@example.invalid'")
         driver.get(site+"/account.html#admin")

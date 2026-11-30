@@ -20,7 +20,7 @@ function joinWaitlist($p,$user){
         if(!$occupied)return ['available'=>true];
         if(!$prior && (int)query('SELECT COUNT(*) FROM waitlist WHERE owner=? AND end_at>? AND sent=0',[$user['id'],$now])->fetchColumn()>=20)reject('limit',429);
         $id=$prior['id']??bin2hex(random_bytes(16));
-        query('INSERT INTO waitlist(id,owner,place,start_at,end_at,guests) VALUES(?,?,?,?,?,?) ON CONFLICT(owner,place,start_at,end_at) DO UPDATE SET guests=excluded.guests,sent=0',
+        query('INSERT INTO waitlist(id,owner,place,start_at,end_at,guests) VALUES(?,?,?,?,?,?) ON CONFLICT(owner,place,start_at,end_at) DO UPDATE SET guests=excluded.guests,retry_at=CASE WHEN waitlist.sent=1 THEN 0 ELSE waitlist.retry_at END,sent=0',
             [$id,$user['id'],$place,$start,$end,$guests]);
         return ['id'=>$id];
     });
@@ -100,6 +100,7 @@ function seatWalkIn($p,$clock=null){
     $id=value($p,'requestId',32);$key=value($p,'table',32);$end=value($p,'until',16);
     $guests=filter_var($p['guests']??null,FILTER_VALIDATE_INT);$table=roomLayout()[$key]??null;
     if(!preg_match('/^[a-f0-9]{32}$/D',$id)||!preg_match('/^\d{4}-\d\d-\d\d (?:[01]\d|2[0-3]):[0-5]\d$/D',$end)||!$table)reject('invalid');
+    parseDate(substr($end,0,10));
     if(!$guests||$guests<1||$guests>$table['seats'])reject('guests');
     return transaction(function()use($id,$key,$end,$guests,$clock,$table){
         $prior=one('SELECT b.table_key,b.end_at,d.guests,w.booking FROM bookings b LEFT JOIN walk_ins w ON w.booking=b.id LEFT JOIN booking_details d ON d.booking_id=b.id WHERE b.id=?',[$id]);

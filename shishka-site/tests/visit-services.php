@@ -47,6 +47,12 @@ assert(dispatchWaitlist('fireplace')===['sent'=>1,'errors'=>0]);assert(dispatchW
 assert(!myWaitlist($guest));
 assert(!occupiedPeriods($now->format('Y-m-d H:i'),$now->modify('+1 hour')->format('Y-m-d H:i')));
 saveHours(['week'=>array_fill(0,7,['00:00','00:00'])]);
+$walk=seatWalkIn(['requestId'=>bin2hex(random_bytes(16)),'table'=>'trio','guests'=>2,'until'=>$now->modify('+40 minutes')->format('Y-m-d H:i')]);
+$wanted=$now->modify('+5 minutes');
+joinWaitlist(['table'=>'trio','guests'=>2,'date'=>$wanted->format('Y-m-d'),'from'=>$wanted->format('H:i'),'to'=>$wanted->modify('+15 minutes')->format('H:i')],$guest);
+assert(dispatchWaitlist('trio')['sent']===0);
+changeVisitStatus(['id'=>$walk['id'],'status'=>'done']);
+assert(dispatchWaitlist('trio')['sent']===1 && dispatchWaitlist('trio')['sent']===0);
 $a=$now->modify('+1 hour');$z=$a->modify('+30 minutes');
 $visit=saveBooking(['date'=>$a->format('Y-m-d'),'from'=>$a->format('H:i'),'to'=>$z->format('H:i'),'guests'=>2,'table'=>'duo','requestId'=>bin2hex(random_bytes(16)),'remind'=>true],$u);
 assert(dispatchReminders()===['sent'=>1,'errors'=>0]);assert(dispatchReminders()===['sent'=>0,'errors'=>0]);
