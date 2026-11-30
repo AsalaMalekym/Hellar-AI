@@ -25,6 +25,7 @@
     else if(params)url+='&'+new URLSearchParams(params);
     const res=await fetch(url,opts);
     const json=await res.json().catch(()=>{throw Error('offline');});
+    if(json.error==='entry'){location.reload();throw Error('entry');}
     if(!res.ok||json.error)throw Error(json.error||'offline');
     return json;
   }
@@ -130,7 +131,7 @@
     }
     if(!availability.admin&&isPast(slot())){box.innerHTML=html+'<p class="floor-sub">'+msg('Выберите будущее время')+'</p>';return;}
     if(!availability.signedIn){box.innerHTML=html+'<div class="floor-detail-stack"><p class="floor-sub">'+msg('Для бронирования войдите в аккаунт.')+'</p><button class="button gold" id="floor-login">'+msg('Войти и продолжить')+'</button></div>';
-      $('floor-login').onclick=()=>{writeDraft(draftKey,{...slot(),table:selected});if(location.pathname.endsWith('account.html')){dialog.close();window.dispatchEvent(new Event('floor-login'));}else location.assign('account.html#booking');};return;
+      $('floor-login').onclick=()=>{writeDraft(draftKey,{...slot(),table:selected});if(/\/account\.(?:html|php)$/.test(location.pathname)){dialog.close();window.dispatchEvent(new Event('floor-login'));}else location.assign('account.html#booking');};return;
     }
     const prior=box.querySelector('[name=guests]')?.value,previousNote=box.querySelector('[name=note]')?.value||'';
     box.innerHTML=html+'<form id="floor-form"><label>'+msg('Гостей')+'<select name="guests">'+Array.from({length:p.seats},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label>'+
@@ -181,7 +182,7 @@
   }
   function editVisit(id,rows){
     const b=rows.find(x=>x.id===id);if(!b)return;
-    if(location.pathname.endsWith('account.html')){dialog.close();window.dispatchEvent(new CustomEvent('floor-edit',{detail:b}));}
+    if(/\/account\.(?:html|php)$/.test(location.pathname)){dialog.close();window.dispatchEvent(new CustomEvent('floor-edit',{detail:b}));}
     else{writeDraft(editKey,{id,date:b.start_at.slice(0,10)});location.assign('account.html#admin');}
   }
   async function showMine(){
@@ -219,5 +220,5 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open&&!sending)refresh();});
   document.addEventListener('click',e=>{const b=e.target.closest('[data-open-floor]');if(!b)return;e.preventDefault();open(b.hasAttribute('data-floor-mine')?{mine:true}:b.dataset.floorDate?{date:b.dataset.floorDate}:{});});
   window.ShishkaFloor={open,resume,hasDraft:()=>!!readDraft(draftKey),takeEdit:()=>{const e=readDraft(editKey);writeDraft(editKey,null);return e;}};
-  if(!location.pathname.endsWith('account.html')&&location.hash==='#booking')ui.ready.then(()=>open());
+  if(!/\/account\.(?:html|php)$/.test(location.pathname)&&location.hash==='#booking')ui.ready.then(()=>open());
 })();

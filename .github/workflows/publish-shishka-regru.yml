@@ -23,6 +23,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify visitor entry, registration and login in an isolated browser
+        run: |
+          find shishka-site/public -name '*.php' -print0 | xargs -0 -n1 php -l
+          python3 -m venv "$RUNNER_TEMP/entry-qa"
+          "$RUNNER_TEMP/entry-qa/bin/pip" -q install 'selenium==4.29.0'
+          "$RUNNER_TEMP/entry-qa/bin/python" shishka-site/tests/captcha-browser.py
       - name: Prepare files and public deployment receipt
         run: |
           cd shishka-site/public
@@ -58,7 +64,12 @@ jobs:
           set ssl:check-hostname yes
           set xfer:use-temp-file yes
           open --env-password --user "$FTP_USER" ftp://server244.hosting.reg.ru
-          mirror --reverse --transfer-all --no-perms --no-symlinks shishka-site/public/ .
+          mirror --reverse --transfer-all --no-perms --no-symlinks --exclude-glob '/index.html' --exclude-glob '/account.html' --exclude-glob '/.htaccess' --exclude-glob '/index.php' --exclude-glob '/account.php' shishka-site/public/ .
+          put shishka-site/public/index.php -o index.php
+          put shishka-site/public/account.php -o account.php
+          put shishka-site/public/index.html -o index.html
+          put shishka-site/public/account.html -o account.html
+          put shishka-site/public/.htaccess -o .htaccess
           bye
           LFTP
       - name: Verify the revision served by shishka.shop
@@ -87,5 +98,5 @@ jobs:
           fi
           jq -e --arg revision "$GITHUB_SHA" '.service == "shishka-site" and .hosting == "reg.ru" and .revision == $revision' "$receipt"
           echo "Verified $GITHUB_SHA on shishka.shop over $protocol." >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify public menu, public floor plan and guest account over HTTPS
+      - name: Verify the production entry gate and protected visitor API over HTTPS
         run: python3 shishka-site/check-public.py

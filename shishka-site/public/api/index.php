@@ -7,6 +7,7 @@ header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 require __DIR__.'/core.php';
+require __DIR__.'/captcha.php';
 require __DIR__.'/payments.php';
 require __DIR__.'/registration.php';
 require __DIR__.'/bookings.php';
@@ -20,20 +21,20 @@ try {
     $raw=(string)file_get_contents('php://input',false,null,0,20001);
     if (strlen($raw)>20000) reject('invalid',413);
     if (strpos($action,'notice-')===0) webhook($action,$raw);
-    if ($method==='GET' && $action==='rates') result(rates());
     sessionOpen();
-    $u=currentUser(false);
     $p=[];
     if ($method==='POST') {
         if (!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))) reject('csrf',403);
         $p=json_decode($raw,true); if (!is_array($p)) reject('invalid');
     } elseif ($method!=='GET') reject('invalid',405);
+    if ($method==='GET' && $action==='entry-state') result(['entered'=>enteredSite(),'csrf'=>$_SESSION['csrf']]);
+    if ($method==='POST' && $action==='captcha') result(issueCaptcha($p));
+    if ($method==='POST' && $action==='captcha-confirm') result(confirmCaptcha($p));
+    if (!enteredSite()) reject('entry',403);
+    if ($method==='GET' && $action==='rates') result(rates());
+    $u=currentUser(false);
     if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf'],'methods'=>methods()]);
-    if ($method==='POST' && in_array($action,['captcha','login','request-code'],true)) {
-        require __DIR__.'/captcha.php';
-        if($action==='captcha')result(issueCaptcha($p));
-        verifyCaptcha($action,$p);
-    }
+    if ($method==='POST' && in_array($action,['login','request-code'],true))consumeCaptchaPass($action,$p);
     if ($method==='POST' && $action==='request-code') result(startRegistration($p));
     if ($method==='POST' && in_array($action,['login','register'],true)) {
         limitAttempts($action,$action==='register'?12:40,900);
@@ -47,7 +48,7 @@ try {
             if (!$record || !$ok) reject('credentials',401);
             $uid=$record['id'];
         }
-        session_regenerate_id(true); $_SESSION['uid']=$uid; $_SESSION['csrf']=bin2hex(random_bytes(24));
+        session_regenerate_id(true); unset($_SESSION['captcha'],$_SESSION['captchaPasses']); $_SESSION['uid']=$uid; $_SESSION['csrf']=bin2hex(random_bytes(24));
         result(['user'=>currentUser(),'csrf'=>$_SESSION['csrf']]);
     }
     if ($method==='GET' && $action==='floor') result(floorAvailability($_GET,$u));
@@ -65,7 +66,7 @@ try {
         query('DELETE FROM bookings WHERE id=? AND id IN (SELECT booking_id FROM booking_details WHERE owner=?)',[$id,$u['id']]);
         result(['ok'=>true]);
     }
-    if ($method==='POST' && $action==='logout') { $_SESSION=[]; session_destroy(); setcookie('shishka_sid','',time()-3600,'/','',true,true); result(['ok'=>true]); }
+    if ($method==='POST' && $action==='logout') { $entry=$_SESSION['enteredUntil']; $_SESSION=[]; session_regenerate_id(true); $_SESSION=['enteredUntil'=>$entry,'csrf'=>bin2hex(random_bytes(24))]; result(['ok'=>true]); }
     if ($method==='POST' && $action==='profile') {
         $name=value($p,'name',120); if ($name==='') reject('invalid');
         query('UPDATE users SET name=? WHERE id=?',[$name,$u['id']]); result(['user'=>currentUser()]);

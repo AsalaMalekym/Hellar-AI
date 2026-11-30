@@ -20,7 +20,7 @@
     if (!response.ok) throw new Error('offline');
     return response.json();
   }
-  const isAccount=location.pathname.endsWith('account.html');
+  const isAccount=/\/account\.(?:html|php)$/.test(location.pathname);
   async function setLanguage(lang) {
     if (!supported.includes(lang)) lang='ru';
     let dictionary={};

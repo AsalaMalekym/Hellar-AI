@@ -2,9 +2,17 @@
 declare(strict_types=1);
 if (!defined('SHISHKA_API')) { http_response_code(404); exit; }
 
+function enteredSite() {
+    return (int)($_SESSION['enteredUntil']??0)>time();
+}
+function captchaPurpose($p) {
+    $purpose=value($p,'purpose',20);
+    if(!in_array($purpose,['entry','request-code','login'],true))reject('invalid');
+    if($purpose!=='entry' && !enteredSite())reject('entry',403);
+    return $purpose;
+}
 function issueCaptcha($p) {
-    $action=value($p,'purpose',20);
-    if(!in_array($action,['login','request-code'],true))reject('invalid');
+    $action=captchaPurpose($p);
     limitAttempts('captcha',75,900);
     $now=time();
     $tickets=array_filter($_SESSION['captcha']??[],static function($ticket)use($now){return $ticket['expires']>$now;});
@@ -25,4 +33,27 @@ function verifyCaptcha($action,$p){
     $ticket=$_SESSION['captcha'][$salt]??null;
     unset($_SESSION['captcha'][$salt]);
     if(!$ticket||$ticket['expires']<=time()||$ticket['purpose']!==$action||!hash_equals($ticket['digest'],hash('sha256',$salt.':'.$number)))reject('captcha',422);
+}
+
+function confirmCaptcha($p){
+    $purpose=captchaPurpose($p);
+    verifyCaptcha($purpose,$p);
+    if($purpose==='entry'){
+        $_SESSION['enteredUntil']=time()+86400;
+        return ['entered'=>true];
+    }
+    $now=time();$ttl=300;
+    $passes=array_filter($_SESSION['captchaPasses']??[],static function($v)use($now){return $v['expires']>$now;});
+    $passes=array_slice($passes,-7,null,true);
+    $pass=bin2hex(random_bytes(24));
+    $passes[$pass]=['purpose'=>$purpose,'expires'=>$now+$ttl];
+    $_SESSION['captchaPasses']=$passes;
+    return ['pass'=>$pass,'expiresIn'=>$ttl];
+}
+function consumeCaptchaPass($action,$p){
+    $pass=$p['captchaPass']??null;
+    if(!is_string($pass)||strlen($pass)!==48)reject('captcha',422);
+    $saved=$_SESSION['captchaPasses'][$pass]??null;
+    unset($_SESSION['captchaPasses'][$pass]);
+    if(!$saved||$saved['purpose']!==$action||$saved['expires']<=time())reject('captcha',422);
 }

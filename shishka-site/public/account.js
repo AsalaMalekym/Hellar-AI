@@ -36,30 +36,13 @@
   const providerNames={yoo:'ЮKassa',tbank:'Т-Банк',cloud:'CloudPayments'};
   const errors={captcha:'Проверка браузера не прошла. Попробуйте ещё раз.',offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
   function notice(key,inSheet=false){const el=$(inSheet?'sheet-error':'feedback');el.textContent=key?t(key):'';el.hidden=!key;}
-  function showError(e){notice(errors[e.message]||errors.offline,sheet.open);}
-  async function solveCaptcha(purpose){
-    const challenge=await api('captcha',{purpose});
-    return new Promise((resolve,reject)=>{
-      let worker;
-      try{worker=new Worker('captcha-worker.js?v=1');}catch{reject(Error('captcha'));return;}
-      const finish=proof=>{clearTimeout(timer);worker.terminate();if(proof)resolve(proof);else reject(Error('captcha'));};
-      const timer=setTimeout(()=>finish(null),90000);
-      worker.onmessage=e=>finish(e.data);
-      worker.onerror=()=>finish(null);
-      worker.postMessage(challenge);
-    });
-  }
+  function showError(e){if(e.message==='captcha-required')return;notice(errors[e.message]||errors.offline,sheet.open);}
   async function api(action,data,query='',retry=true) {
-    if(data && (action==='request-code'||action==='login')){
-      const status=$('captcha-status');
-      if(status){status.hidden=false;status.textContent=t('Проверяем браузер…');}
-      try{data={...data,captcha:await solveCaptcha(action)};}
-      finally{if(status)status.hidden=true;}
-    }
     const options={credentials:'same-origin',cache:'no-store'};
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}
     const res=await fetch('api/index.php?action='+action+query,options);
     const json=await res.json().catch(()=>{throw Error('offline');});
+    if(json.error==='entry'){location.reload();throw Error('entry');}
     const stockAction=action==='stock'||action==='stock-minimum';
     if(retry && (json.error==='csrf'||(json.error==='login'&&user)||(json.error==='denied'&&stockAction&&user)) && action!=='state') {
       const former=user?.id||null,formerAdmin=Number(user?.admin)||0;
@@ -128,14 +111,21 @@
     const r=await api('state');connected=true;csrf=r.csrf;user=r.user;methods=r.methods;
     if(user){await ui.set(user);try{await loadWallet();}catch(e){wallet=null;render();showError(e);}}else {wallet=null;render();}
   }
+  function attachCheck(root,purpose,onVerified){
+    return window.ShishkaCaptcha.mount(root,{lang:ui.prefs.lang,purpose,onVerified,
+      request:async(action,payload)=>{if(!connected)await syncState();return api(action,payload);}
+    });
+  }
   function auth(mode='login',email=''){
     const register=mode==='register';
-    openSheet(register?'Регистрация':'Войти по почте','<form>'+field('Электронная почта','email','type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" value="'+esc(email)+'"')+(register?'':field('Пароль','password','type="password" autocomplete="current-password" required'))+submit(register?'Получить код':'Войти')+'<p id="captcha-status" class="subtle" role="status" hidden></p></form><button id="switch-auth" class="subbtn">'+msg(register?'Войти':'Создать аккаунт')+'</button>');
+    openSheet(register?'Регистрация':'Войти по почте','<form>'+field('Электронная почта','email','type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" value="'+esc(email)+'"')+(register?'':field('Пароль','password','type="password" autocomplete="current-password" required'))+'<div id="auth-check"></div>'+submit(register?'Получить код':'Войти')+'</form><button id="switch-auth" class="subbtn">'+msg(register?'Войти':'Создать аккаунт')+'</button>');
+    const check=attachCheck($('auth-check'),register?'request-code':'login');
     $('switch-auth').onclick=()=>auth(register?'login':'register',content.querySelector('[name=email]').value);
     onForm(async data=>{
       if(!connected) await syncState();
-      if(register){const r=await api('request-code',{email:data.email,lang:ui.prefs.lang});codeForm(data.email,r);}
-      else {await api('login',data); await afterAuth();}
+      const captchaPass=check.take();
+      if(register){const r=await api('request-code',{email:data.email,lang:ui.prefs.lang,captchaPass});codeForm(data.email,r);}
+      else {await api('login',{...data,captchaPass}); await afterAuth();}
     });
   }
   function codeForm(email,challenge) {
@@ -143,11 +133,23 @@
       field('Код из письма','code','type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required')+
       field('Имя для отображения','name','autocomplete="nickname" maxlength="40" required')+
       field('Пароль','password','type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="'+msg('От 10 символов')+'" required')+submit('Подтвердить и создать аккаунт')+
-      '<p id="captcha-status" class="subtle" role="status" hidden></p></form><div class="form-actions"><button id="resend" class="subbtn"></button><button id="change-email" class="subbtn">'+msg('Изменить почту')+'</button></div>');
+      '</form><div id="resend-check" hidden></div><div class="form-actions"><button id="resend" class="subbtn"></button><button id="change-email" class="subbtn">'+msg('Изменить почту')+'</button></div>');
     const resend=$('resend');let until=Date.now()+challenge.resendIn*1000;
     function tick(){if(!resend.isConnected){clearInterval(timer);return;}const n=Math.max(0,Math.ceil((until-Date.now())/1000));resend.disabled=n>0;resend.textContent=t('Отправить код ещё раз')+(n?' ('+n+')':'');}
     const timer=setInterval(tick,1000);tick();
-    resend.onclick=guarded(resend,async()=>{challenge=await api('request-code',{email,lang:ui.prefs.lang});until=Date.now()+challenge.resendIn*1000;content.querySelector('[name=code]').value='';notice('Код отправлен',true);setTimeout(tick,0);});
+    resend.onclick=()=>{
+      const panel=$('resend-check');panel.hidden=false;resend.hidden=true;
+      const check=attachCheck(panel,'request-code',async()=>{
+        try{
+          challenge=await api('request-code',{email,lang:ui.prefs.lang,captchaPass:check.take()});
+          until=Date.now()+challenge.resendIn*1000;
+          if(!panel.isConnected)return;
+          content.querySelector('[name=code]').value='';notice('Код отправлен',true);
+        }catch(e){if(panel.isConnected)showError(e);}
+        finally{if(panel.isConnected){panel.hidden=true;panel.replaceChildren();resend.hidden=false;tick();}}
+      });
+      check.focus();
+    };
     $('change-email').onclick=()=>auth('register',email);
     onForm(async data=>{await api('register',{...ui.prefs,...data,email,challenge:challenge.challenge});await afterAuth();});
   }

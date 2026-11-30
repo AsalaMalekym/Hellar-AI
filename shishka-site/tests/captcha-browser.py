@@ -1,0 +1,150 @@
+"""Browser regression against an isolated PHP instance with a private local test mailbox."""
+import os
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from email import message_from_bytes
+from pathlib import Path
+from urllib.request import urlopen
+
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as conditions
+from selenium.webdriver.support.ui import WebDriverWait
+
+PUBLIC = Path(__file__).resolve().parents[1] / "public"
+
+def check_browser(site, mailbox):
+    options = webdriver.ChromeOptions()
+    options.add_argument("--headless=new")
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--window-size=390,840")
+    options.binary_location = shutil.which("google-chrome") or shutil.which("chromium")
+    driver = webdriver.Chrome(options=options, service=Service(shutil.which("chromedriver")))
+    try:
+        wait = WebDriverWait(driver, 35)
+        def shown(css):
+            return wait.until(conditions.visibility_of_element_located((By.CSS_SELECTOR, css)))
+        def click(css):
+            wait.until(conditions.element_to_be_clickable((By.CSS_SELECTOR, css))).click()
+        def fill(name, value):
+            shown(f'#sheet-content [name="{name}"]').send_keys(value)
+        def human(root):
+            click(f'{root} button[role=checkbox]')
+            shown(f'{root} button[aria-checked=true]')
+
+        deep_link=site+"/account.html?from=guest#settings"
+        driver.get(deep_link)
+        shown("#site-entry")
+        assert not driver.find_elements(By.ID,"panel-wallet")
+        click("#entry-check button")
+        shown("#panel-settings")
+        assert driver.current_url==deep_link
+        missing=driver.execute_async_script("""
+            const done=arguments[0];
+            (async()=>{
+              const state=await (await fetch('/api/index.php?action=state')).json();
+              const rejected=[];
+              for(const action of ['login','request-code']){
+                const response=await fetch('/api/index.php?action='+action,{method:'POST',
+                  headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:'{}'});
+                rejected.push([response.status,(await response.json()).error]);
+              }
+              done(rejected);
+            })().catch(()=>done([]));
+        """)
+        assert missing==[[422,"captcha"],[422,"captcha"]]
+        driver.get(site+"/#menu")
+        shown("#menu-search")
+        driver.get(deep_link)
+        click("#user-button")
+        click("#switch-auth")
+        fill("email","guest@example.invalid")
+        click("#sheet-content [type=submit]")
+        shown("#auth-check .human-status:not(:empty)")
+        assert not mailbox.exists()
+        human("#auth-check")
+        click("#sheet-content [type=submit]")
+        shown('#sheet-content [name=code]')
+        first_delivery=mailbox.stat().st_mtime_ns
+        WebDriverWait(driver,75).until(conditions.element_to_be_clickable((By.ID,"resend"))).click()
+        click("#resend-check button[role=checkbox]")
+        wait.until(lambda _: mailbox.stat().st_mtime_ns!=first_delivery and mailbox.stat().st_size>0)
+        wait.until(conditions.invisibility_of_element_located((By.ID,"resend-check")))
+        message=message_from_bytes(mailbox.read_bytes())
+        assert message["To"]=="guest@example.invalid"
+        code=re.match(r"\d{6}",message.get_payload(decode=True).decode()).group()
+        fill("code",code)
+        fill("name","Тестовый гость")
+        fill("password","example-password-123")
+        click("#sheet-content [type=submit]")
+        wait.until(lambda d: d.find_element(By.ID,"user-title").text=="Тестовый гость")
+        click("#user-button")
+        click("#logout")
+        wait.until(lambda d: d.find_element(By.ID,"user-title").text=="Гость")
+        click("#user-button")
+        fill("email","guest@example.invalid")
+        fill("password","example-password-123")
+        click("#sheet-content [type=submit]")
+        shown("#auth-check .human-status:not(:empty)")
+        human("#auth-check")
+        click("#sheet-content [type=submit]")
+        wait.until(lambda d: d.find_element(By.ID,"user-title").text=="Тестовый гость")
+        driver.delete_all_cookies()
+        driver.get(site+"/index.php")
+        shown("#site-entry")
+        driver.get(site+"/account.php")
+        shown("#site-entry")
+        print("Verified mobile guest entry, deep link, registration email and password sign-in with three independent checks.")
+    finally:
+        driver.quit()
+
+def main():
+    with tempfile.TemporaryDirectory() as temp:
+        root=Path(temp)
+        mailbox=root/"mail.eml"
+        send=root/"sendmail"
+        send.write_text('#!/bin/sh\ncat > "'+str(mailbox)+'"\n')
+        send.chmod(0o700)
+        # The built-in server is loopback-only. Simulate the HTTPS indicator normally set by the host.
+        router=root/"router.php"
+        router.write_text("""<?php
+        $_SERVER['HTTPS']='on';
+        $path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
+        if($path==='/'||$path==='/index.html')$path='/index.php';
+        if($path==='/account.html')$path='/account.php';
+        if(substr($path,-4)!=='.php')return false;
+        $file=realpath($_SERVER['DOCUMENT_ROOT'].$path);
+        if(!$file||strpos($file,$_SERVER['DOCUMENT_ROOT'].'/')!==0){http_response_code(404);return;}
+        require $file;
+        """)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0))
+            port=sock.getsockname()[1]
+        private=root/"private"
+        private.mkdir()
+        (private/"rates.refresh").write_text(str(int(time.time())))
+        site=f"http://localhost:{port}"
+        with (root/"php.log").open("w") as log:
+            server=subprocess.Popen(["php","-d","sendmail_path="+str(send),"-d","session.save_path="+temp,
+                                     "-S",f"127.0.0.1:{port}","-t",str(PUBLIC),str(router)],
+                                    env={**os.environ,"SHISHKA_PRIVATE_DIR":str(private),"SHISHKA_RESEND_KEY":""},
+                                    stdout=log,stderr=log)
+            try:
+                for _ in range(70):
+                    try:
+                        with urlopen(site+"/api/index.php?action=entry-state",timeout=1) as ready:
+                            if ready.status==200: break
+                    except OSError: time.sleep(.1)
+                check_browser(site,mailbox)
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+
+if __name__=="__main__":
+    main()

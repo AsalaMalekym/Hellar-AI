@@ -1,0 +1,74 @@
+<?php if (!defined('SHISHKA_PAGE')) { http_response_code(404); exit; } ?>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100f0d">
+  <title>Шишка — кальян-бар в Рязани</title>
+  <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
+  <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
+  <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="style.css?v=visit2">
+  <link rel="stylesheet" href="floor.css">
+  <script src="visit-languages.js?v=2"></script><script src="preferences.js?v=captcha3"></script>
+  <script src="catalog.js" defer></script>
+  <script src="floor.js?v=captcha3" defer></script>
+  <script src="menu.js?v=visit2" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#menu">Перейти к меню</a>
+  <header class="masthead">
+    <div class="frame navrow">
+      <a class="brand" href="#top" aria-label="Шишка, начало страницы"><img src="media/shishka-mark.webp" alt="" width="44" height="44"><span>Шишка</span></a>
+      <nav class="mainnav" aria-label="Навигация"><a href="#menu">Меню</a><a href="#lounge">Атмосфера</a><a href="#contacts">Контакты</a></nav>
+      <div class="navcontacts"><a class="cabinet-link" href="account.html" aria-label="Личный кабинет"><i data-icon="person"></i><span>Кабинет</span></a><a class="social" href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener" aria-label="Шишка во ВКонтакте"><i data-icon="vk"></i></a><a class="social" href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener" aria-label="Шишка в Telegram"><i data-icon="tg"></i></a><a class="tel" href="tel:+74912520373" aria-label="Позвонить в Шишку, +7 (4912) 52-03-73"><i data-icon="phone"></i><span>+7 (4912) 52-03-73</span></a></div>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <picture class="hero-photo">
+        <source media="(max-width: 650px)" srcset="media/shishka-smoke-mobile.webp">
+        <img src="media/shishka-smoke.webp" alt="" fetchpriority="high" width="1672" height="941">
+      </picture>
+      <div class="frame hero-inner">
+        <div class="hero-copy">
+          <p class="overline"><span></span>Кальян-бар в Рязани</p>
+          <h1 id="title">Шишка</h1>
+          <p class="intro">Кальяны и чай под кирпичными сводами<br class="wide-only"> в центре Рязани.</p>
+          <div class="hero-actions"><a class="button gold" href="#booking" data-open-floor><i data-icon="calendar"></i>Забронировать столик</a><a class="button outline" href="#menu"><i data-icon="menu"></i>Смотреть меню</a><button type="button" class="button booking-route" data-route><i data-icon="route"></i>Как доехать</button></div>
+        </div>
+        <div class="hero-meta"><a href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener" class="rating" aria-label="Рейтинг 5,0, читать отзывы в Яндекс Картах"><img src="media/yandex-maps.png" alt="" width="22" height="22"><strong>5,0</strong><span class="star" aria-hidden="true">★</span><span>Яндекс Карты</span></a><span class="meta-rule"></span><a class="address-link" href="#contacts"><i data-icon="pin"></i>Краснорядская ул., 5</a></div>
+      </div>
+    </section>
+    <section class="catalog frame" id="menu" aria-labelledby="menu-heading">
+      <div class="section-head"><div><p class="eyebrow">Кальяны и чай</p><h2 id="menu-heading">Меню</h2></div><p class="menu-tip">Нажмите на фото, чтобы посмотреть<br class="wide-only"> описание, цену и похожие позиции.</p></div>
+      <label class="menu-search"><span>Поиск в меню</span><input id="menu-search" type="search" autocomplete="off" aria-controls="items"></label>
+      <div id="filters" class="filters" role="group" aria-label="Разделы меню"></div>
+      <p class="sr" id="menu-status" role="status"></p>
+      <div id="menu-empty" hidden><p>Ничего не найдено</p><button type="button" class="textlink" id="menu-reset">Сбросить фильтры</button></div>
+      <div id="items" class="items"></div>
+      <button class="button more" id="more" type="button" hidden>Показать ещё</button>
+      <noscript><p>Чтобы открыть фото и описания меню, включите JavaScript. Уточнить меню можно по телефону <a href="tel:+74912520373">+7 (4912) 52-03-73</a>.</p></noscript>
+    </section>
+    <section id="lounge" class="lounge" aria-labelledby="lounge-heading"><div class="frame lounge-pair">
+      <div class="room"><img src="media/interior.webp" loading="lazy" width="640" height="640" alt="Кресла у камина и кирпичные стены в зале «Шишки»"></div>
+      <div class="lounge-copy"><p class="eyebrow">О кальян-баре</p><h2 id="lounge-heading">Атмосфера<br><em>«Шишки»</em></h2><p>Кирпичные стены, мягкие кресла и столики у камина. Мы находимся на цокольном этаже дома на Краснорядской.</p><a class="textlink" href="https://yandex.ru/maps/org/shishka/66031292933/gallery/" target="_blank" rel="noopener">Посмотреть фото в Яндекс Картах</a></div>
+    </div></section>
+    <section class="contacts frame" id="contacts" aria-labelledby="contact-heading">
+      <div><p class="eyebrow">Рязань</p><h2 id="contact-heading">Как нас найти</h2><address>Краснорядская улица, 5<span>Цокольный этаж</span></address>
+        <a class="contact-phone" href="tel:+74912520373">+7 (4912) 52-03-73</a>
+        <div class="contact-actions"><button class="button gold" type="button" data-route><i data-icon="route"></i>Как доехать</button><a class="textlink" href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener">Отзывы в Яндекс Картах</a></div>
+      </div>
+      <div class="map"><iframe title="Кальян-бар «Шишка» на Яндекс Картах" src="https://yandex.ru/map-widget/v1/?ll=39.736767%2C54.628363&amp;z=17&amp;mode=search&amp;oid=66031292933&amp;ol=biz&amp;lang=ru_RU" loading="lazy" allowfullscreen></iframe><a href="https://yandex.ru/maps/org/shishka/66031292933/" target="_blank" rel="noopener">Открыть карту отдельно</a></div>
+    </section>
+  </main>
+  <footer><div class="frame foot"><a class="brand" href="#top"><img src="media/shishka-mark.webp" alt="" width="34" height="34"><span>Шишка</span></a><span>Кальян-бар · Рязань</span><div><a href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener">ВКонтакте</a><a href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener">Telegram</a></div></div></footer>
+  <dialog id="product" aria-labelledby="product-name"><div class="modalbody"><button class="close" type="button" data-close aria-label="Закрыть карточку"><i data-icon="close"></i></button><div id="product-content"></div></div></dialog>
+  <dialog id="route" aria-labelledby="route-title"><div class="modalbody routebody"><button type="button" class="close" data-close aria-label="Закрыть выбор карт"><i data-icon="close"></i></button><p class="eyebrow">Маршрут до «Шишки»</p><h2 id="route-title">Как доехать</h2><p>Рязань, Краснорядская улица, 5</p><p class="choose">Выберите приложение карт</p>
+    <a class="route-option" href="https://yandex.ru/maps/?mode=routes&amp;rtext=~54.628363%2C39.736767&amp;ruri=~ymapsbm1%3A%2F%2Forg%3Foid%3D66031292933" target="_blank" rel="noopener"><img src="media/yandex-maps.png" alt="">Яндекс Карты</a>
+    <a class="route-option" href="https://www.google.com/maps/dir/?api=1&amp;destination=54.628363%2C39.736767" target="_blank" rel="noopener"><i data-icon="pin"></i>Google Карты</a>
+    <a class="route-option" href="https://maps.apple.com/?daddr=54.628363%2C39.736767" target="_blank" rel="noopener"><i data-icon="map"></i>Apple Карты</a>
+  </div></dialog>
+</body>
+</html>
