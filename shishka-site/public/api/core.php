@@ -38,6 +38,13 @@ function db() {
     $db->exec("CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, name TEXT NOT NULL, theme TEXT NOT NULL, lang TEXT NOT NULL, currency TEXT NOT NULL, admin INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS verification(id TEXT PRIMARY KEY,email TEXT NOT NULL,hash TEXT NOT NULL,expires INTEGER NOT NULL,sent INTEGER NOT NULL,tries INTEGER NOT NULL,session_key TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS verification_email ON verification(email,sent);
+        CREATE TABLE IF NOT EXISTS password_resets(token TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS reset_owner ON password_resets(owner);
+        CREATE TABLE IF NOT EXISTS password_versions(owner TEXT PRIMARY KEY REFERENCES users(id),version INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS venue_settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS visit_state(booking TEXT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,status TEXT NOT NULL DEFAULT 'booked',ended_at TEXT,remind INTEGER NOT NULL DEFAULT 0,confirmed INTEGER NOT NULL DEFAULT 0,delivery TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS stock_alert_reads(owner TEXT NOT NULL REFERENCES users(id),item_key TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(owner,item_key));
+        CREATE TABLE IF NOT EXISTS stock_alerts(item_key TEXT PRIMARY KEY,warehouse TEXT NOT NULL,material TEXT NOT NULL,quantity REAL NOT NULL,minimum REAL NOT NULL,unit TEXT NOT NULL,created INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS stock_minimums(item_key TEXT PRIMARY KEY, minimum REAL NOT NULL CHECK(minimum>=0));
         CREATE TABLE IF NOT EXISTS verification_sends(id TEXT PRIMARY KEY, recipient TEXT NOT NULL, sent INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS sends_recipient ON verification_sends(recipient,sent);
@@ -68,7 +75,8 @@ function sessionOpen() {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf']=bin2hex(random_bytes(24));
 }
 function currentUser($required=true) {
-    $user=isset($_SESSION['uid']) ? one('SELECT id,login,name,theme,lang,currency,admin FROM users WHERE id=?',[$_SESSION['uid']]) : null;
+    $user=isset($_SESSION['uid']) ? one('SELECT u.id,u.login,u.name,u.theme,u.lang,u.currency,u.admin FROM users u LEFT JOIN password_versions v ON v.owner=u.id WHERE u.id=? AND coalesce(v.version,0)=CAST(? AS INTEGER)',[$_SESSION['uid'],(int)($_SESSION['passwordVersion']??0)]) : null;
+    if(!$user && isset($_SESSION['uid']))unset($_SESSION['uid'],$_SESSION['passwordVersion']);
     if (!$user && $required) reject('login',401);
     return $user;
 }

@@ -7,7 +7,7 @@ function enteredSite() {
 }
 function captchaPurpose($p) {
     $purpose=value($p,'purpose',20);
-    if(!in_array($purpose,['entry','request-code','login'],true))reject('invalid');
+    if(!in_array($purpose,['entry','request-code','login','request-reset'],true))reject('invalid');
     if($purpose!=='entry' && !enteredSite())reject('entry',403);
     return $purpose;
 }

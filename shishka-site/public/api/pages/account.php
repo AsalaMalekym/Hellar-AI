@@ -5,8 +5,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
-<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=visit2"><link rel="stylesheet" href="floor.css">
-<script src="visit-languages.js?v=2"></script><script src="preferences.js?v=captcha3"></script><script src="floor.js?v=captcha3" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=visit2" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=captcha3" defer></script>
+<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=visit2"><link rel="stylesheet" href="floor.css?v=visits4">
+<script src="visit-languages.js?v=2"></script><script src="preferences.js?v=visits4"></script><script src="floor.js?v=visits4" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=visit2" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=visits4" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -25,6 +25,7 @@
 <a href="#stock" data-page="stock" data-admin hidden><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a>
 </nav>
 <p id="feedback" class="feedback" role="status" hidden></p>
+<section id="inventory-notices" class="box" hidden><h2 data-t>К закупке</h2><div id="inventory-notice-list"></div></section>
 <section id="panel-wallet">
 <div class="wallet-grid">
 <article class="balance-card"><div class="balance-content">
@@ -47,7 +48,7 @@
 <button class="setting-row" id="pick-currency"><span data-t>Валюта цен</span><strong id="currency-value"></strong><i data-ai="down"></i></button>
 <p class="subtle" id="rate-note"></p></article></div></section>
 <section id="panel-admin" hidden><article class="box"><div class="box-heading"><h2 data-t>Бронирования столиков</h2><button class="acc-btn primary" id="add-book"><i data-ai="plus"></i><span data-t>Добавить бронь</span></button></div>
-<div class="date-band"><a class="acc-btn" href="#stock"><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a><button type="button" class="acc-btn" id="admin-floor"><i data-ai="calendar"></i><span data-t>План зала</span></button><label><span data-t>Дата</span><input type="date" id="book-date" required></label><span class="subtle" data-t>Дата и время по Москве</span></div><div id="booking-list" aria-live="polite"></div></article></section>
+<div class="date-band"><button type="button" class="acc-btn" id="shift-today" data-t>Сегодня</button><button type="button" class="acc-btn" id="edit-hours" data-t>Часы работы</button><a class="acc-btn" href="#stock"><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a><button type="button" class="acc-btn" id="admin-floor"><i data-ai="calendar"></i><span data-t>План зала</span></button><label><span data-t>Дата</span><input type="date" id="book-date" required></label><span class="subtle" data-t>Дата и время по Москве</span></div><div id="booking-list" aria-live="polite"></div></article></section>
 <section id="panel-stock" hidden>
 <article class="box stock-box">
   <div class="box-heading">

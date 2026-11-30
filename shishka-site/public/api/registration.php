@@ -10,6 +10,9 @@ function sendRegistrationCode($email,$code,$lang) {
     $dict=in_array($lang,languages(),true) && $lang!=='ru' ? json_decode((string)file_get_contents(__DIR__.'/../locales/account-'.$lang.'.json'),true) : [];
     $subject='Код для регистрации в «Шишке»'; $info='Код действует 10 минут. Если вы не запрашивали его, просто проигнорируйте письмо.';
     $subject=$dict[$subject]??$subject; $body=$code."\n\n".($dict[$info]??$info)."\n\nshishka.shop";
+    sendVenueMail($email,$subject,$body);
+}
+function sendVenueMail($email,$subject,$body) {
     $from=(string)setting('SHISHKA_MAIL_FROM','no-reply@shishka.shop');
     if (!filter_var($from,FILTER_VALIDATE_EMAIL)) reject('mail',503);
     $key=setting('SHISHKA_RESEND_KEY');

@@ -28,13 +28,16 @@
   function esc(v) {return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function msg(k){return esc(t(k));}
   function storeInvite(v){try{if(v) sessionStorage.setItem('shishka.invite',v);else sessionStorage.removeItem('shishka.invite');}catch{}}
+  const resetToken=new URLSearchParams(location.hash.slice(1)).get('reset');
+  if(resetToken)history.replaceState(null,'',location.pathname+location.search);
+  let visitFromMail=/^#visits-(confirm|cancel)-([a-f0-9]{32})$/.exec(location.hash);
   const initialInvite=new URLSearchParams(location.hash.slice(1)).get('invite');
   let invite='';try{invite=sessionStorage.getItem('shishka.invite')||'';}catch{}
   if(initialInvite){if(/^[A-Za-z0-9_-]{40,64}$/.test(initialInvite)){invite=initialInvite;storeInvite(invite);}history.replaceState(null,'',location.pathname+location.search+'#wallet');}
   let user=null,csrf='',connected=false, page='wallet',wallet=null,bookings=[],bookingSerial=0;
   let methods={yoo:{active:false,currencies:['RUB']},tbank:{active:false,currencies:['RUB']},cloud:{active:false,currencies:['RUB']}};
   const providerNames={yoo:'ЮKassa',tbank:'Т-Банк',cloud:'CloudPayments'};
-  const errors={captcha:'Проверка браузера не прошла. Попробуйте ещё раз.',offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
+  const errors={'reset-link':'Ссылка недействительна. Запросите новую.',closed:'Вне часов работы',captcha:'Проверка браузера не прошла. Попробуйте ещё раз.',offline:'Данные временно недоступны',https:'Для входа используйте HTTPS',credentials:'Неверная почта или пароль.',invalid:'Проверьте введённые данные',exists:'Этот адрес уже зарегистрирован',guests:'Укажите количество гостей',overlap:'Время пересекается с другой бронью',denied:'Недостаточно прав',limit:'Слишком много попыток. Попробуйте позже.',login:'Войдите, чтобы открыть кошелёк.',rates:'Курсы временно недоступны',service:'Платёжный сервис временно недоступен',mail:'Письмо не удалось отправить. Попробуйте позже.',code:'Код неверный или срок действия истёк',csrf:'Повторить'};
   function notice(key,inSheet=false){const el=$(inSheet?'sheet-error':'feedback');el.textContent=key?t(key):'';el.hidden=!key;}
   function showError(e){if(e.message==='captcha-required')return;notice(errors[e.message]||errors.offline,sheet.open);}
   async function api(action,data,query='',retry=true) {
@@ -76,7 +79,22 @@
     if(page==='admin') loadBookings().catch(showError);
   }
   function empty(key){return '<div class="empty">'+icon('receipt')+'<span>'+msg(key)+'</span></div>';}
+  let alertOwner=null,alertRequest=0;
+  async function loadAlerts(){
+    const owner=alertOwner;if(!owner||document.hidden)return;
+    const seq=++alertRequest;
+    try{
+      const r=await api('stock-alerts');
+      if(seq!==alertRequest||owner!==alertOwner)return;
+      $('inventory-notices').hidden=!r.alerts.length;
+      $('inventory-notice-list').innerHTML=r.alerts.map(a=>'<div class="line-row"><div><b>'+esc(a.material)+'</b><small>'+esc(a.warehouse)+' · '+msg('К закупке')+' '+esc(new Intl.NumberFormat(ui.prefs.lang,{maximumFractionDigits:6}).format(a.minimum-a.quantity))+' '+esc(a.unit)+'</small></div><button class="subbtn" data-read="'+esc(a.item_key)+'" data-created="'+esc(a.created)+'">'+msg('Прочитано')+'</button></div>').join('');
+    }catch{}
+  }
+  $('inventory-notice-list').onclick=e=>{const b=e.target.closest('[data-read]');if(b)guarded(b,async()=>{await api('stock-read',{key:b.dataset.read,created:Number(b.dataset.created)});await loadAlerts();})(e);};
+  setInterval(loadAlerts,60000);document.addEventListener('visibilitychange',loadAlerts);
   function render(){
+    const owner=Number(user?.admin)===1?user.id:null;
+    if(owner!==alertOwner){alertOwner=owner;++alertRequest;$('inventory-notices').hidden=true;$('inventory-notice-list').replaceChildren();if(owner)loadAlerts();}
     displayStatic();
     $('user-title').textContent=user?user.name:t('Гость');
     $('balance').textContent=wallet&&user?ui.money(wallet.balance/100):'—';
@@ -119,6 +137,10 @@
   function auth(mode='login',email=''){
     const register=mode==='register';
     openSheet(register?'Регистрация':'Войти по почте','<form>'+field('Электронная почта','email','type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" value="'+esc(email)+'"')+(register?'':field('Пароль','password','type="password" autocomplete="current-password" required'))+'<div id="auth-check"></div>'+submit(register?'Получить код':'Войти')+'</form><button id="switch-auth" class="subbtn">'+msg(register?'Войти':'Создать аккаунт')+'</button>');
+    if(!register){
+      content.insertAdjacentHTML('beforeend',button('Забыли пароль?','forgot-password'));
+      $('forgot-password').onclick=()=>recover(content.querySelector('[name=email]').value);
+    }
     const check=attachCheck($('auth-check'),register?'request-code':'login');
     $('switch-auth').onclick=()=>auth(register?'login':'register',content.querySelector('[name=email]').value);
     onForm(async data=>{
@@ -126,6 +148,22 @@
       const captchaPass=check.take();
       if(register){const r=await api('request-code',{email:data.email,lang:ui.prefs.lang,captchaPass});codeForm(data.email,r);}
       else {await api('login',{...data,captchaPass}); await afterAuth();}
+    });
+  }
+  function recover(email=''){
+    openSheet('Восстановление пароля','<form>'+field('Электронная почта','email','type="email" autocomplete="email" required maxlength="254" value="'+esc(email)+'"')+'<div id="reset-check"></div>'+submit('Отправить ссылку')+'</form>');
+    const check=attachCheck($('reset-check'),'request-reset');
+    onForm(async data=>{
+      await api('request-reset',{email:data.email,captchaPass:check.take()});
+      openSheet('Проверьте почту','<p>'+msg('Если адрес зарегистрирован, на него придёт ссылка для смены пароля.')+'</p>'+button('Войти','back-login'));
+      $('back-login').onclick=()=>auth('login',data.email);
+    });
+  }
+  function newPassword(token){
+    openSheet('Восстановление пароля','<form>'+field('Новый пароль','password','type="password" autocomplete="new-password" minlength="10" maxlength="72" placeholder="'+msg('От 10 символов')+'" required')+submit('Сохранить')+'</form>'+button('Отправить ссылку','reset-again'));
+    $('reset-again').onclick=()=>recover();
+    onForm(async data=>{
+      await api('reset-password',{token,password:data.password});await syncState();auth();notice('Пароль изменён. Войдите снова.',true);
     });
   }
   function codeForm(email,challenge) {
@@ -153,7 +191,11 @@
     $('change-email').onclick=()=>auth('register',email);
     onForm(async data=>{await api('register',{...ui.prefs,...data,email,challenge:challenge.challenge});await afterAuth();});
   }
-  async function afterAuth(){await syncState();if(invite) profile();else {sheet.close();if(window.ShishkaFloor.hasDraft())window.ShishkaFloor.resume();}}
+  function openMailVisit(){
+    history.replaceState(null,'',location.pathname+location.search+'#booking');
+    window.ShishkaFloor.open({mine:true,highlight:visitFromMail[2],intent:visitFromMail[1]});visitFromMail=null;
+  }
+  async function afterAuth(){await syncState();if(invite) profile();else {sheet.close();if(visitFromMail)openMailVisit();else if(window.ShishkaFloor.hasDraft())window.ShishkaFloor.resume();}}
   function profile(){
     if(!user){auth();return;}
     openSheet('Профиль','<form>'+field('Имя для отображения','name','required maxlength="40" value="'+esc(user.name)+'"')+'<p class="subtle" dir="auto">'+esc(user.login)+'</p>'+submit('Сохранить')+'</form><div class="sheet-stack">'+(invite?button('Активировать доступ администратора','claim',true):'')+button('Выйти','logout')+'</div>');
@@ -214,13 +256,19 @@
   $('refresh').onclick=guarded($('refresh'),async()=>{if(wallet){const pending=wallet.orders.filter(o=>o.status==='pending').slice(0,5);for(const o of pending)await api('check',{id:o.id});}await loadWallet();});
   $('history').onclick=e=>{const b=e.target.closest('[data-check]');if(b)guarded(b,async()=>{await api('check',{id:b.dataset.check});await loadWallet();})(e);};
   $('book-date').value=today();
+  const statusText={booked:'Бронь',arrived:'Гости пришли',done:'Стол освободился',absent:'Не пришли'};
+  function shiftButtons(b){
+    const now=new Date(),start=new Date(b.start_at.replace(' ','T')+':00+03:00'),end=new Date(b.end_at.replace(' ','T')+':00+03:00');
+    const actions=b.status==='arrived'?['done']:b.status==='booked'&&start<=now?(now<end?['arrived','absent']:['absent']):[];
+    return '<div class="row-buttons">'+actions.map(s=>'<button type="button" class="subbtn" data-status="'+s+'" data-visit="'+esc(b.id)+'">'+msg(statusText[s])+'</button>').join('')+'</div>';
+  }
   async function loadBookings(){
     const serial=++bookingSerial, date=$('book-date').value;
     if(!date)return;
     $('booking-list').innerHTML=empty('Данные загружаются');
     try{const r=await api('bookings',undefined,'&date='+encodeURIComponent(date));
       if(serial!==bookingSerial)return;bookings=r.bookings;
-      $('booking-list').innerHTML=bookings.length?bookings.map(b=>'<div class="line-row"><div><b>'+msg('Столик')+' · '+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</small></div><div dir="auto">'+[b.guest_name,b.email,b.guests?t('Гостей')+' '+b.guests:'',b.note].filter(Boolean).map(v=>'<small>'+esc(v)+'</small>').join('')+'</div><button class="acc-btn" data-edit="'+esc(b.id)+'">'+msg('Редактировать')+'</button></div>').join(''):empty('Броней на эту дату нет');
+      $('booking-list').innerHTML=bookings.length?bookings.map(b=>'<div class="line-row"><div><b>'+msg('Столик')+' · '+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</small></div><div dir="auto">'+[t(statusText[b.status]||'Бронь'),Number(b.confirmed)?t('Визит подтверждён'):'',b.guest_name,b.email,b.guests?t('Гостей')+' '+b.guests:'',b.note].filter(Boolean).map(v=>'<small>'+esc(v)+'</small>').join('')+'</div>'+shiftButtons(b)+(['done','absent'].includes(b.status)?'':'<button class="acc-btn" data-edit="'+esc(b.id)+'">'+msg('Редактировать')+'</button>')+'</div>').join(''):empty('Броней на эту дату нет');
     }catch(e){if(serial===bookingSerial)$('booking-list').innerHTML=empty('Данные временно недоступны');throw e;}
   }
   let tableNames;
@@ -236,12 +284,27 @@
     onForm(async d=>{if(!d.guests)delete d.guests;await api('book',{...d,id:b?.id||''});$('book-date').value=d.date;sheet.close();await loadBookings();notice('Сохранено');});
     if(b)$('delete-book').onclick=()=>{openSheet('Подтвердить удаление?','<p>'+msg('Столик')+' '+esc(b.label)+' · '+esc(b.start_at)+'</p><div class="form-actions">'+button('Удалить','yes-delete',true)+button('Отмена','no-delete')+'</div>');$('no-delete').onclick=()=>bookForm(b);$('yes-delete').onclick=guarded($('yes-delete'),async()=>{await api('delete',{id:b.id});sheet.close();await loadBookings();});};
   }
+  $('shift-today').onclick=()=>{$('book-date').value=today();loadBookings().catch(showError);};
+  $('edit-hours').onclick=guarded($('edit-hours'),async()=>{
+    const {week}=await api('hours');
+    const days=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(ui.prefs.lang,{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i))));
+    openSheet('Часы работы','<form>'+days.map((day,i)=>{
+      const times=week?.[i],closed=week!==null&&times===null;
+      return '<fieldset class="hours-day"><legend>'+esc(day)+'</legend><label><input type="checkbox" name="off'+i+'" '+(closed?'checked':'')+'>'+msg('Выходной')+'</label><div class="paired">'+field('Начало','a'+i,'type="time" value="'+esc(times?.[0]||'')+'"')+field('Окончание','b'+i,'type="time" value="'+esc(times?.[1]||'')+'"')+'</div></fieldset>';
+    }).join('')+submit('Сохранить')+'</form>');
+    const f=content.querySelector('form');
+    const toggle=()=>days.forEach((_,i)=>{for(const k of ['a','b']){const el=f.elements[k+i];el.disabled=f.elements['off'+i].checked;el.required=!el.disabled;}});
+    f.onchange=toggle;toggle();
+    onForm(async()=>{await api('opening-hours',{week:days.map((_,i)=>f.elements['off'+i].checked?null:[f.elements['a'+i].value,f.elements['b'+i].value])});sheet.close();notice('Сохранено');});
+  });
   $('book-date').onchange=()=>loadBookings().catch(showError);$('add-book').onclick=()=>bookForm();
   $('admin-floor').onclick=()=>window.ShishkaFloor.open({date:$('book-date').value||today()});
   window.addEventListener('floor-change',()=>{if(page==='admin')loadBookings().catch(showError);});
   window.addEventListener('floor-edit',e=>{if(Number(user?.admin)===1)bookForm(e.detail);});
   window.addEventListener('floor-login',()=>auth());
-  $('booking-list').onclick=e=>{const b=e.target.closest('[data-edit]');if(b)bookForm(bookings.find(x=>x.id===b.dataset.edit));};
+  $('booking-list').onclick=e=>{const status=e.target.closest('[data-status]');
+    if(status){if(!window.confirm(t(statusText[status.dataset.status])+'?'))return;guarded(status,async()=>{await api('visit-status',{id:status.dataset.visit,status:status.dataset.status});await loadBookings();})(e);return;}
+    const b=e.target.closest('[data-edit]');if(b)bookForm(bookings.find(x=>x.id===b.dataset.edit));};
   window.addEventListener('hashchange',()=>{notice('');setPage(location.hash.slice(1));});
   window.addEventListener('shishka-rates',render);
   window.addEventListener('pageshow',e=>{if(e.persisted)syncState().catch(showError);});
@@ -253,7 +316,9 @@
   render();
   try{
     await syncState();
-    if(invite) profile();
+    if(resetToken)newPassword(resetToken);
+    else if(visitFromMail){if(user)openMailVisit();else auth();}
+    else if(invite) profile();
     else if(location.hash==='#booking'){
       if(window.ShishkaFloor.hasDraft()&&!user)auth();else window.ShishkaFloor.resume();
     }else if(location.hash==='#admin'&&Number(user?.admin)===1){

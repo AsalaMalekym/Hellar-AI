@@ -31,7 +31,6 @@ jobs:
             echo "Waiting for the restricted Saby integration credential." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/checkout@v4
-        if: steps.source.outputs.ready == 'yes'
         with:
           persist-credentials: false
       - name: Read and deliver warehouse balances
@@ -46,3 +45,9 @@ jobs:
           FTP_USER: ${{ secrets.SHISHKA_FTP_USER }}
           FTP_PASSWORD: ${{ secrets.SHISHKA_FTP_PASSWORD }}
         run: python3 shishka-site/sync/publish-stock.py
+      - name: Deliver due reminders and evaluate stock thresholds
+        if: always() && !cancelled()
+        env:
+          FTP_USER: ${{ secrets.SHISHKA_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.SHISHKA_FTP_PASSWORD }}
+        run: python3 shishka-site/sync/run-notifications.py

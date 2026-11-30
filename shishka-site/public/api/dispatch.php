@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+define('SHISHKA_API',true);
+ini_set('display_errors','0');
+header('Cache-Control: no-store');
+require __DIR__.'/core.php';
+require __DIR__.'/stock.php';
+require __DIR__.'/registration.php';
+require __DIR__.'/payments.php';
+require __DIR__.'/recovery.php';
+require __DIR__.'/visit-tools.php';
+require __DIR__.'/visit-notifications.php';
+try{
+    $auth=stockReadFile('dispatch');
+    $nonce=$_SERVER['HTTP_X_SHISHKA_TICK']??'';
+    if($_SERVER['REQUEST_METHOD']!=='POST'||!is_string($nonce)||strlen($nonce)!==64||empty($auth['digest'])||($auth['expires']??0)<time()
+        ||!hash_equals($auth['digest'],hash('sha256',$nonce))){http_response_code(404);exit;}
+    $lock=fopen(privateDir().'/notifications.lock','c');
+    if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){http_response_code(409);exit;}
+    $row=one("SELECT v FROM venue_settings WHERE k='last_tick'");
+    if(($row['v']??'')!==$auth['digest']){
+        updateStockAlerts();$result=dispatchReminders();
+        if($result['errors']){http_response_code(503);exit;}
+        query("INSERT INTO venue_settings VALUES('last_tick',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",[$auth['digest']]);
+    }
+    http_response_code(204);
+}catch(Throwable $e){error_log('Shishka notification job: '.get_class($e));http_response_code(503);}

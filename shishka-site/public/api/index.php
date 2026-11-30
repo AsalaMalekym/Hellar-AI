@@ -10,7 +10,9 @@ require __DIR__.'/core.php';
 require __DIR__.'/captcha.php';
 require __DIR__.'/payments.php';
 require __DIR__.'/registration.php';
+require __DIR__.'/recovery.php';
 require __DIR__.'/bookings.php';
+require __DIR__.'/visit-tools.php';
 try {
     $action=$_GET['action']??'state';
     if (!is_string($action)) reject('invalid');
@@ -34,36 +36,62 @@ try {
     if ($method==='GET' && $action==='rates') result(rates());
     $u=currentUser(false);
     if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf'],'methods'=>methods()]);
-    if ($method==='POST' && in_array($action,['login','request-code'],true))consumeCaptchaPass($action,$p);
+    if ($method==='POST' && in_array($action,['login','request-code','request-reset'],true))consumeCaptchaPass($action,$p);
+    if ($method==='POST' && $action==='request-reset')result(requestPasswordReset($p));
+    if ($method==='POST' && $action==='reset-password')result(finishPasswordReset($p));
     if ($method==='POST' && $action==='request-code') result(startRegistration($p));
     if ($method==='POST' && in_array($action,['login','register'],true)) {
         limitAttempts($action,$action==='register'?12:40,900);
         if ($action==='register') {
-            $uid=registerAccount($p);
+            $uid=registerAccount($p);$version=0;
         } else {
             $login=emailAddress($p); $password=$p['password']??null;
             if (!is_string($password) || strlen($password)>72 || strpos($password,chr(0))!==false) reject('invalid');
-            $record=one('SELECT id,hash FROM users WHERE login=?',[$login]);
+            $record=one('SELECT u.id,u.hash,coalesce(v.version,0) AS version FROM users u LEFT JOIN password_versions v ON v.owner=u.id WHERE u.login=?',[$login]);
             $ok=password_verify($password,$record['hash']??'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
             if (!$record || !$ok) reject('credentials',401);
-            $uid=$record['id'];
+            $uid=$record['id'];$version=(int)$record['version'];
         }
-        session_regenerate_id(true); unset($_SESSION['captcha'],$_SESSION['captchaPasses']); $_SESSION['uid']=$uid; $_SESSION['csrf']=bin2hex(random_bytes(24));
+        session_regenerate_id(true); unset($_SESSION['captcha'],$_SESSION['captchaPasses']); $_SESSION['uid']=$uid; $_SESSION['passwordVersion']=$version; $_SESSION['csrf']=bin2hex(random_bytes(24));
         result(['user'=>currentUser(),'csrf'=>$_SESSION['csrf']]);
     }
     if ($method==='GET' && $action==='floor') result(floorAvailability($_GET,$u));
+    if($method==='GET' && $action==='hours')result(hoursInfo());
+    if($method==='GET' && $action==='suggestions')result(suggestPlaces($_GET));
     if (!$u) reject('login',401);
+    if(in_array($action,['stock-alerts','stock-read'],true)){
+        if(!(int)$u['admin'])reject('denied',403);
+        require __DIR__.'/visit-notifications.php';
+        if($action==='stock-read' && $method==='POST'){
+            $key=value($p,'key',64);
+            query('INSERT INTO stock_alert_reads(owner,item_key,created) SELECT ?,item_key,created FROM stock_alerts WHERE item_key=? AND created=CAST(? AS INTEGER) ON CONFLICT(owner,item_key) DO UPDATE SET created=excluded.created',[$u['id'],$key,$p['created']??0]);result(['ok'=>true]);
+        }
+        if($action==='stock-alerts' && $method==='GET')result(stockNotices($u));
+        reject('invalid',405);
+    }
+    if($method==='POST' && in_array($action,['visit-status','opening-hours'],true)){
+        if(!(int)$u['admin'])reject('denied',403);
+        result($action==='visit-status'?changeVisitStatus($p):saveHours($p));
+    }
+    if($method==='POST' && $action==='confirm-visit'){
+        $id=value($p,'id',40);
+        $own=one("SELECT b.id FROM bookings b JOIN booking_details d ON d.booking_id=b.id LEFT JOIN visit_state s ON s.booking=b.id WHERE b.id=? AND d.owner=? AND b.start_at>? AND coalesce(s.status,'booked')='booked'",[$id,$u['id'],venueNow()->format('Y-m-d H:i')]);
+        if(!$own)reject('missing',404);
+        query('INSERT INTO visit_state(booking,confirmed) VALUES(?,1) ON CONFLICT(booking) DO UPDATE SET confirmed=1',[$id]);result(['ok'=>true]);
+    }
     if (($action==='stock' && $method==='GET') || ($action==='stock-minimum' && $method==='POST')) {
         if (!(int)$u['admin']) reject('denied',403);
         require __DIR__.'/stock.php';
-        if($action==='stock-minimum')result(saveStockMinimum($p));
+        if($action==='stock-minimum'){
+            $saved=saveStockMinimum($p);require __DIR__.'/visit-notifications.php';updateStockAlerts();result($saved);
+        }
         result(stockStatus());
     }
     if ($method==='POST' && $action==='reserve') result(saveBooking($p,$u));
     if ($method==='GET' && $action==='my-visits') result(myVisits($u));
     if ($method==='POST' && $action==='cancel-visit') {
         $id=value($p,'id',40);
-        query('DELETE FROM bookings WHERE id=? AND id IN (SELECT booking_id FROM booking_details WHERE owner=?)',[$id,$u['id']]);
+        query("DELETE FROM bookings WHERE id=? AND id IN (SELECT booking_id FROM booking_details WHERE owner=?) AND NOT EXISTS (SELECT 1 FROM visit_state WHERE booking=bookings.id AND status<>'booked')",[$id,$u['id']]);
         result(['ok'=>true]);
     }
     if ($method==='POST' && $action==='logout') { $entry=$_SESSION['enteredUntil']; $_SESSION=[]; session_regenerate_id(true); $_SESSION=['enteredUntil'=>$entry,'csrf'=>bin2hex(random_bytes(24))]; result(['ok'=>true]); }

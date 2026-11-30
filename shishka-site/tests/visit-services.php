@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'||!getenv('SHISHKA_PRIVATE_DIR'))exit(2);
+define('SHISHKA_API',true);
+$api=__DIR__.'/../public/api/';
+$_SERVER['DOCUMENT_ROOT']=realpath(__DIR__.'/../public');
+foreach(['core','bookings','visit-tools','stock','registration','recovery','visit-notifications'] as $module)require $api.$module.'.php';
+$now=venueNow();$date=$now->modify('+2 days')->format('Y-m-d');$u=['id'=>'fixture'];
+query("INSERT INTO users(id,login,hash,name,theme,lang,currency) VALUES('fixture','guest@example.invalid','x','Guest','dark','ru','RUB')");
+$period=['date'=>$date,'from'=>'18:00','to'=>'20:00','table'=>'fireplace','guests'=>2];
+$b=saveBooking($period+['requestId'=>bin2hex(random_bytes(16))],$u);
+$r=suggestPlaces($period);$places=array_column($r['options'],null,'table');
+assert(isset($places['fireplace']) && $places['fireplace']['start']===$date.' 20:00');
+assert($r['options'][0]['start']===$date.' 18:00' && $r['options'][0]['seats']>=2);
+saveHours(['week'=>array_fill(0,7,['18:00','02:00'])]);
+assert(duringHours($date.' 23:00',parseDate($date)->modify('+1 day')->format('Y-m-d').' 01:00'));
+assert(!duringHours($date.' 09:00',$date.' 10:00'));
+assert(bookingRows($date.' 17:59',$date.' 20:01')[0]['status']==='booked');
+query("UPDATE bookings SET start_at=?,end_at=? WHERE id=?",[$now->modify('-1 hour')->format('Y-m-d H:i'),$now->modify('+1 hour')->format('Y-m-d H:i'),$b['id']]);
+changeVisitStatus(['id'=>$b['id'],'status'=>'arrived']);changeVisitStatus(['id'=>$b['id'],'status'=>'done']);
+assert(!occupiedPeriods($now->format('Y-m-d H:i'),$now->modify('+1 hour')->format('Y-m-d H:i')));
+query("DELETE FROM venue_settings WHERE k='hours'");
+$a=$now->modify('+1 hour');$z=$a->modify('+30 minutes');
+$visit=saveBooking(['date'=>$a->format('Y-m-d'),'from'=>$a->format('H:i'),'to'=>$z->format('H:i'),'guests'=>2,'table'=>'duo','requestId'=>bin2hex(random_bytes(16)),'remind'=>true],$u);
+assert(dispatchReminders()===['sent'=>1,'errors'=>0]);assert(dispatchReminders()===['sent'=>0,'errors'=>0]);
+$cache=$api.'stock-cache/snapshot.php';if(file_exists($cache))throw new Exception('Fixture needs an isolated checkout');
+$k=str_repeat('a',64);
+$write=function($quantity)use($cache,$k){
+    $groups=[['warehouse'=>'Fixture','items'=>[['key'=>$k,'name'=>'Tea','unit'=>'g','quantity'=>$quantity]]]];
+    file_put_contents($cache,"<?php http_response_code(404); exit; __halt_compiler();\n".json_encode(['warehouses'=>$groups]));
+};
+try{
+    query('INSERT INTO stock_minimums VALUES(?,10)',[$k]);$write(4);updateStockAlerts();
+    $first=stockNotices($u)['alerts'];assert(count($first)===1 && $first[0]['quantity']==4);
+    query('INSERT INTO stock_alert_reads VALUES(?,?,?)',[$u['id'],$k,$first[0]['created']]);
+    $write(3);updateStockAlerts();assert(!stockNotices($u)['alerts']);
+    $write(10);updateStockAlerts();$write(9);updateStockAlerts();assert(count(stockNotices($u)['alerts'])===1);
+}finally{@unlink($cache);}
+echo "Passed alternatives, overnight hours, early departure, one-time reminder delivery and per-episode stock notifications.\n";

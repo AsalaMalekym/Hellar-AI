@@ -14,7 +14,8 @@
   document.body.append(dialog);
   let layout=[],availability=null,selected='',csrf='',sequence=0,loadingLayout=null,refreshTimer=null;
   let sending=false,receipt=null,attempt=null,myOpen=false,focusBack=null;
-  const errorText={past:'Выберите будущее время',invalid:'Проверьте дату и время',overlap:'Место только что заняли. Выберите другое время.',guests:'Укажите количество гостей',limit:'Попробуйте позже',login:'Для бронирования войдите в аккаунт.',missing:'Нет данных о занятости'};
+  let mailVisit='',mailAction='',reminder=false;
+  const errorText={closed:'Вне часов работы',past:'Выберите будущее время',invalid:'Проверьте дату и время',overlap:'Место только что заняли. Выберите другое время.',guests:'Укажите количество гостей',limit:'Попробуйте позже',login:'Для бронирования войдите в аккаунт.',missing:'Нет данных о занятости'};
   const draftKey='shishka.visit.draft',editKey='shishka.visit.edit';
   function readDraft(key){try{return JSON.parse(sessionStorage.getItem(key));}catch{return null;}}
   function writeDraft(key,value){try{if(value)sessionStorage.setItem(key,JSON.stringify(value));else sessionStorage.removeItem(key);}catch{}}
@@ -55,11 +56,13 @@
   }
   function createModal(s){
     dialog.innerHTML='<div class="floor-wrap"><div class="floor-head"><h2 id="floor-title">'+msg('План зала')+'</h2><div class="floor-head-links"><button type="button" class="floor-text-button" id="floor-my" hidden>'+msg('Мои бронирования')+'</button><button class="floor-close" id="floor-close" aria-label="'+msg('Закрыть')+'">×</button></div></div>'+
-    '<div class="floor-time">'+field('Дата','floor-date','date',s.date)+field('Начало','floor-from','time',s.from)+field('Окончание','floor-to','time',s.to)+'<small class="floor-zone" id="floor-zone"></small></div>'+
+    '<div class="floor-time">'+field('Дата','floor-date','date',s.date)+field('Начало','floor-from','time',s.from)+field('Окончание','floor-to','time',s.to)+'<label>'+msg('Гостей')+'<select id="floor-party">'+Array.from({length:6},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label><small class="floor-zone" id="floor-zone"></small></div>'+
     '<section class="floor-mine" id="floor-mine" hidden></section><div class="floor-layout"><div><div class="floor-map" role="group" aria-label="'+msg('План зала')+'">'+drawing()+
     '<span class="floor-fixture floor-door">'+msg('Вход')+'</span><span class="floor-fixture floor-till">'+msg('Касса')+'</span><div id="floor-places"></div></div>'+
     '<div class="floor-legend"><span><i class="free"></i>'+msg('Свободно')+'</span><span><i class="busy"></i>'+msg('Занято')+'</span></div></div>'+
     '<div><p class="floor-notice" id="floor-notice" role="status" hidden></p><section class="floor-details" id="floor-details" aria-live="polite"></section></div></div></div>';
+    $('floor-party').value=String(Math.min(6,Math.max(1,Number(s.guests)||1)));
+    $('floor-party').onchange=()=>{receipt=null;attempt=null;paint();};
     $('floor-close').onclick=()=>{if(!sending)dialog.close();};
     $('floor-my').onclick=()=>{myOpen=!myOpen;showMine();};
     for(const id of ['floor-date','floor-from','floor-to']) $(id).oninput=()=>{receipt=null;attempt=null;refresh(true);};
@@ -114,6 +117,21 @@
       [b.guest_name,b.email,b.note,b.guests?t('Гостей')+' '+b.guests:''].filter(Boolean).map(v=>'<span dir="auto">'+esc(v)+'</span>').join('')+
       '<button class="floor-text-button" data-edit-visit="'+esc(b.id)+'">'+msg('Редактировать')+'</button></div>';
   }
+  async function alternatives(host,p){
+    const guests=Number($('floor-party').value);
+    try{
+      const r=await request('suggestions',{...slot(),table:p.id,guests});if(!host.isConnected)return;
+      host.textContent='';
+      const heading=document.createElement('h4');heading.textContent=t('Свободные варианты');host.append(heading);
+      if(!r.options.length){const text=document.createElement('p');text.textContent=t('На ближайшую неделю вариантов нет.');host.append(text);return;}
+      for(const option of r.options){
+        const button=document.createElement('button');button.type='button';button.className='floor-text-button';
+        button.textContent=option.label+' · '+option.start+' – '+(option.end.slice(0,10)===option.start.slice(0,10)?option.end.slice(11):option.end);
+        button.onclick=()=>{selected=option.table;$('floor-date').value=option.start.slice(0,10);$('floor-from').value=option.start.slice(11);$('floor-to').value=option.end.slice(11);receipt=null;attempt=null;refresh(true);};
+        host.append(button);
+      }
+    }catch{if(host.isConnected)host.textContent=t('Данные временно недоступны');}
+  }
   function details(){
     const box=$('floor-details'),p=layout.find(x=>x.id===selected),state=availability?.tables[selected];
     if(receipt){box.innerHTML='<div class="floor-detail-stack"><h3>'+msg('Бронь подтверждена')+'</h3><p>'+esc(receipt.place)+' · '+esc(receipt.date)+'</p><p class="floor-sub">'+esc(receipt.from)+' – '+esc(receipt.to)+(receipt.to<receipt.from?' · '+msg('На следующий день'):'')+' · '+msg('Гостей')+' '+esc(receipt.guests)+'</p><button type="button" id="floor-calendar" class="button gold">'+msg('Добавить в календарь')+'</button><button type="button" id="floor-again" class="button outline">'+msg('Выбрать другое место')+'</button></div>';
@@ -124,32 +142,37 @@
     let html='<h3>'+esc(p.label)+'</h3><p class="floor-sub">'+msg('Мест')+' · '+p.seats+'</p>';
     if(!state){box.innerHTML=html+'<p class="floor-sub">'+msg('Нет данных о занятости')+'</p><button class="floor-text-button" id="floor-retry">'+msg('Обновить')+'</button>';retry();return;}
     html+='<p class="floor-status"><i class="'+(state.busy?'busy':'free')+'"></i>'+msg(state.busy?'Место занято на выбранное время.':'Место свободно на выбранное время.')+'</p>';
-    if(state.busy){
-      box.innerHTML=html+(availability.admin?(state.bookings||[]).map(renderBooking).join(''):'');
+    const tooSmall=Number($('floor-party').value)>p.seats;
+    if(state.busy||tooSmall||(!availability.admin&&!availability.withinHours)){
+      if(tooSmall)html+='<p>'+msg('Недостаточно мест')+'</p>';
+      if(!availability.withinHours)html+='<p>'+msg('Вне часов работы')+'</p>';
+      box.innerHTML=html+(availability.admin?(state.bookings||[]).map(renderBooking).join(''):'')+'<div id="floor-options" class="floor-detail-stack">'+msg('Загрузка')+'</div>';
+      alternatives($('floor-options'),p);
       box.querySelectorAll('[data-edit-visit]').forEach(b=>b.onclick=()=>editVisit(b.dataset.editVisit,state.bookings));
       return;
     }
     if(!availability.admin&&isPast(slot())){box.innerHTML=html+'<p class="floor-sub">'+msg('Выберите будущее время')+'</p>';return;}
     if(!availability.signedIn){box.innerHTML=html+'<div class="floor-detail-stack"><p class="floor-sub">'+msg('Для бронирования войдите в аккаунт.')+'</p><button class="button gold" id="floor-login">'+msg('Войти и продолжить')+'</button></div>';
-      $('floor-login').onclick=()=>{writeDraft(draftKey,{...slot(),table:selected});if(/\/account\.(?:html|php)$/.test(location.pathname)){dialog.close();window.dispatchEvent(new Event('floor-login'));}else location.assign('account.html#booking');};return;
+      $('floor-login').onclick=()=>{writeDraft(draftKey,{...slot(),table:selected,guests:Number($('floor-party').value)});if(/\/account\.(?:html|php)$/.test(location.pathname)){dialog.close();window.dispatchEvent(new Event('floor-login'));}else location.assign('account.html#booking');};return;
     }
-    const prior=box.querySelector('[name=guests]')?.value,previousNote=box.querySelector('[name=note]')?.value||'';
-    box.innerHTML=html+'<form id="floor-form"><label>'+msg('Гостей')+'<select name="guests">'+Array.from({length:p.seats},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label>'+
+    const previousNote=box.querySelector('[name=note]')?.value||'';
+    box.innerHTML=html+'<form id="floor-form">'+(!availability.admin?'<label class="reminder-option"><input type="checkbox" name="remind" '+(reminder?'checked':'')+'>'+msg('Напомнить по почте за 2 часа')+'</label>':'')+
       (availability.admin?'<label>'+msg('Гость или комментарий')+'<input name="note" maxlength="120"></label>':'')+'<button class="button gold" type="submit">'+msg(availability.admin?'Добавить бронь':'Подтвердить бронь')+'</button></form>';
-    const form=$('floor-form');form.elements.guests.value=String(Math.min(p.seats,Number(prior)||1));
+    const form=$('floor-form');
+    if(form.elements.remind)form.elements.remind.onchange=()=>{reminder=form.elements.remind.checked;};
     if(form.elements.note)form.elements.note.value=previousNote;
     form.onsubmit=e=>{e.preventDefault();submitReservation(form,p);};
   }
   function retry(){const b=$('floor-retry');if(b)b.onclick=()=>refresh(true);}
   async function submitReservation(form,p){
     if(sending||!availability||availability.tables[p.id].busy)return;
-    const s=slot(),admin=availability.admin,count=Number(form.elements.guests.value);
+    const s=slot(),admin=availability.admin,count=Number($('floor-party').value);
     const parameters={...s,guests:count};
     const key=JSON.stringify([s,p.id,count,form.elements.note?.value||'']);
     if(!attempt||attempt.key!==key)attempt={key,id:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')};
-    const payload=admin?{...parameters,label:p.label,note:form.elements.note.value,requestId:attempt.id}:{...parameters,table:p.id,requestId:attempt.id};
+    const payload=admin?{...parameters,label:p.label,note:form.elements.note.value,requestId:attempt.id}:{...parameters,table:p.id,remind:reminder,requestId:attempt.id};
     sending=true;form.querySelector('button').disabled=true;note('');
-    const controls=dialog.querySelectorAll('.floor-time input');controls.forEach(el=>el.disabled=true);
+    const controls=dialog.querySelectorAll('.floor-time input,.floor-time select');controls.forEach(el=>el.disabled=true);
     try{
       const saved=await request(admin?'book':'reserve',payload,true);
       receipt={...s,id:saved.id,place:p.label,guests:count};attempt=null;window.dispatchEvent(new Event('floor-change'));
@@ -190,7 +213,11 @@
     box.innerHTML='<h3>'+msg('Мои бронирования')+'</h3><p class="floor-sub">'+msg('Загрузка')+'</p>';
     try{
       const r=await request('my-visits');if(!myOpen||!box.isConnected)return;
-      box.innerHTML='<h3>'+msg('Мои бронирования')+'</h3>'+(r.bookings.length?r.bookings.map(b=>'<div class="floor-row"><div><b>'+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at)+' · '+msg('Гостей')+' '+b.guests+'</small></div><div class="visit-actions"><button class="floor-text-button" data-calendar="'+esc(b.id)+'">'+msg('Добавить в календарь')+'</button><button class="floor-text-button" data-cancel="'+esc(b.id)+'">'+msg('Отменить бронь')+'</button></div></div>').join(''):'<p class="floor-sub">'+msg('У вас пока нет броней')+'</p>');
+      box.innerHTML='<h3>'+msg('Мои бронирования')+'</h3>'+(r.bookings.length?r.bookings.map(b=>'<div class="floor-row" data-mine="'+esc(b.id)+'" tabindex="-1"><div><b>'+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at)+' · '+msg('Гостей')+' '+b.guests+'</small></div><div class="visit-actions"><button class="floor-text-button" data-calendar="'+esc(b.id)+'">'+msg('Добавить в календарь')+'</button>'+(Number(b.confirmed)?'<span>'+msg('Визит подтверждён')+'</span>':b.status==='booked'&&b.start_at>moscowNow().date+' '+moscowNow().time?'<button class="floor-text-button" data-confirm="'+esc(b.id)+'">'+msg('Подтверждаю визит')+'</button>':'')+(b.status==='booked'?'<button class="floor-text-button" data-cancel="'+esc(b.id)+'">'+msg('Отменить бронь')+'</button>':'')+'</div></div>').join(''):'<p class="floor-sub">'+msg('У вас пока нет броней')+'</p>');
+      if(mailVisit){const row=box.querySelector('[data-mine="'+CSS.escape(mailVisit)+'"]');if(row){const action=row.querySelector(mailAction==='cancel'?'[data-cancel]':'[data-confirm]');(action||row).focus();row.scrollIntoView({block:'nearest'});}mailVisit='';}
+      for(const button of box.querySelectorAll('[data-confirm]'))button.onclick=async()=>{
+        button.disabled=true;try{await request('confirm-visit',{id:button.dataset.confirm},true);await showMine();window.dispatchEvent(new Event('floor-change'));}catch{button.disabled=false;note('Попробуйте позже');}
+      };
       for(const button of box.querySelectorAll('[data-calendar]'))button.onclick=()=>{
         const visit=r.bookings.find(row=>row.id===button.dataset.calendar);
         if(visit)downloadVisit(visit.id,visit.label,visit.start_at,visit.end_at);
@@ -203,6 +230,7 @@
   }
   function open(opts={}){
     if(dialog.open)return;
+    mailVisit=opts.highlight||'';mailAction=opts.intent||'';reminder=false;
     selected=opts.table||'';availability=null;receipt=null;attempt=null;myOpen=false;focusBack=document.activeElement;
     const s={...defaults(),...opts};createModal(s);dialog.showModal();dialog.scrollTop=0;paint();
     const mineBox=$('floor-mine');

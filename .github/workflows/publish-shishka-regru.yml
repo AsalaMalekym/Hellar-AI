@@ -29,6 +29,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/entry-qa"
           "$RUNNER_TEMP/entry-qa/bin/pip" -q install 'selenium==4.29.0'
           "$RUNNER_TEMP/entry-qa/bin/python" shishka-site/tests/captcha-browser.py
+      - name: Check booking suggestions, attendance, reminders and stock alerts
+        run: |
+          export SHISHKA_PRIVATE_DIR="$(mktemp -d)"
+          php -d zend.assertions=1 -d assert.exception=1 -d sendmail_path=/bin/true shishka-site/tests/visit-services.php
       - name: Prepare files and public deployment receipt
         run: |
           cd shishka-site/public
@@ -100,3 +104,8 @@ jobs:
           echo "Verified $GITHUB_SHA on shishka.shop over $protocol." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify the production entry gate and protected visitor API over HTTPS
         run: python3 shishka-site/check-public.py
+      - name: Verify notification timer on the site host
+        env:
+          FTP_USER: ${{ secrets.SHISHKA_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.SHISHKA_FTP_PASSWORD }}
+        run: python3 shishka-site/sync/run-notifications.py
