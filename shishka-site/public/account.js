@@ -305,7 +305,13 @@
   $('booking-list').onclick=e=>{const status=e.target.closest('[data-status]');
     if(status){if(!window.confirm(t(statusText[status.dataset.status])+'?'))return;guarded(status,async()=>{await api('visit-status',{id:status.dataset.visit,status:status.dataset.status});await loadBookings();})(e);return;}
     const b=e.target.closest('[data-edit]');if(b)bookForm(bookings.find(x=>x.id===b.dataset.edit));};
-  window.addEventListener('hashchange',()=>{notice('');setPage(location.hash.slice(1));});
+  window.addEventListener('hashchange',()=>{
+    const token=new URLSearchParams(location.hash.slice(1)).get('reset');
+    if(token){history.replaceState(null,'',location.pathname+location.search);newPassword(token);return;}
+    const mail=/^#visits-(confirm|cancel)-([a-f0-9]{32})$/.exec(location.hash);
+    if(mail){visitFromMail=mail;if(user)openMailVisit();else auth();return;}
+    notice('');setPage(location.hash.slice(1));
+  });
   window.addEventListener('shishka-rates',render);
   window.addEventListener('pageshow',e=>{if(e.persisted)syncState().catch(showError);});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
