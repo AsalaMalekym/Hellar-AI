@@ -10,7 +10,7 @@
   "Контакты": "Contacto",
   "Шишка во ВКонтакте": "Shishka en VK",
   "Шишка в Telegram": "Shishka en Telegram",
-  "Позвонить в Шишку, +7 (4912) 52-03-73": "Llamar a Shishka al +7 (4912) 52-03-73",
+  "Позвонить в Шишку, {phone}": "Llamar a Shishka al {phone}",
   "Кальяны и чай под кирпичными сводами": "Cachimbas y té bajo bóvedas de ladrillo",
   "в центре Рязани.": "en el centro de Riazán.",
   "Смотреть меню": "Ver el menú",

@@ -1,6 +1,7 @@
 """Check the published guest pages and ordinary guest API contract without creating an account."""
 import json
 import re
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -16,11 +17,18 @@ def read(path):
         return response.status,response.read(),response.headers
 
 def main():
+    root=Path(__file__).parent / "public"
+    phone=re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'",(root/'api/pages/_contact.php').read_bytes())[1]
+    dial=b'tel:+'+re.sub(rb'\D',b'',phone)
+    assert re.fullmatch(rb'tel:\+7\d{10}',dial)
     for path in ("","index.html","account.html","index.php","account.php"):
         status,body,headers=read(path)
         marker=b'id="panel-visits"' if path.startswith("account") else b'id="menu-search"'
         assert status==200 and marker in body and b'id="site-entry"' not in body,path
         assert b'traffic.js?v=stats1' in body and b'id="entry-check"' not in body,path
+        links=re.findall(rb'href="(tel:[^"]+)"',body)
+        assert links==[dial]*(1 if path.startswith("account") else 3),path
+        assert body.count(phone)==len(links)+1,path
         counter=re.search(rb'<meta name="shishka-traffic" [^>]+data-counter="([0-9]{0,12})"',body)
         assert counter is not None and b'src="https://mc.yandex.ru/' not in body,path
         if path.startswith("account"):
@@ -39,11 +47,9 @@ def main():
         status,body,_=read("api/index.php?action="+action)
         expected=(403,"denied") if action=="analytics" else (401,"login")
         assert (status,json.loads(body)["error"])==expected,action
-    from pathlib import Path
-    root=Path(__file__).parent / "public"
     stats=("account.js","floor.js","analysis-panel.css","analysis-panel.js","traffic.js","metrics-choice.css","gate-page.js")
     for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
-        version="stats1" if path in stats else "cards1" if path in ("menu.js","style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
+        version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
         status,body,_=read(path+"?v="+version)
         assert status==200 and body==(root/path).read_bytes(),path
     from concurrent.futures import ThreadPoolExecutor

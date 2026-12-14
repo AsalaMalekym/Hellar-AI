@@ -27,7 +27,7 @@
     if (lang!=='ru') {
       if (!localized[lang]) {
         if(!bookingLanguages) bookingLanguages=fetchJson('booking-languages.json?v=lounge1').catch(error=>{bookingLanguages=null;throw error;});
-        const [page,booking]=await Promise.all([fetchJson('locales/'+(isAccount?'account':'home')+'-'+lang+'.json'),bookingLanguages]);
+        const [page,booking]=await Promise.all([fetchJson('locales/'+(isAccount?'account':'home')+'-'+lang+'.json?v=contact1'),bookingLanguages]);
         localized[lang]={...page,...booking[lang]};
       }
       dictionary=localized[lang];

@@ -1,4 +1,4 @@
-<?php if (!defined('SHISHKA_PAGE')) { http_response_code(404); exit; } ?>
+<?php if (!defined('SHISHKA_PAGE')) { http_response_code(404); exit; } require __DIR__.'/_contact.php'; ?>
 <!doctype html>
 <html lang="ru">
 <head>
@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
 <link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=lounge1"><link rel="stylesheet" href="account.css?v=lounge1"><link rel="stylesheet" href="floor.css?v=lounge1">
-<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=lounge1"></script><meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
+<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=contact1"></script><meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
 <script src="floor.js?v=stats1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><link rel="stylesheet" href="analysis-panel.css?v=stats1"><script src="analysis-panel.js?v=stats1" defer></script><script src="account.js?v=stats1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
 <a class="brand" href="./"><img src="media/shishka-mark.webp" alt="" width="44" height="44"><span data-t>Шишка</span></a>
-<div class="navcontacts"><a class="social" href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener" aria-label="VK"><i data-ai="vk"></i></a><a class="social" href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener" aria-label="Telegram"><i data-ai="tg"></i></a><a class="tel" href="tel:+74912520373" aria-label="+7 (4912) 52-03-73"><i data-ai="phone"></i><span>+7 (4912) 52-03-73</span></a><a class="backhome" href="./#menu"><i data-ai="menu"></i><span data-t>Меню</span></a></div>
+<div class="navcontacts"><a class="social" href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener" aria-label="VK"><i data-ai="vk"></i></a><a class="social" href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener" aria-label="Telegram"><i data-ai="tg"></i></a><a class="tel" href="<?= $venueDial ?>" dir="ltr" aria-label="<?= $venuePhone ?>"><i data-ai="phone"></i><span><?= $venuePhone ?></span></a><a class="backhome" href="./#menu"><i data-ai="menu"></i><span data-t>Меню</span></a></div>
 </div></header>
 <main class="frame account-frame">
 <div class="page-heading"><div><p class="eyebrow" data-t>Кальян-бар · Рязань</p><h1 data-t>Личный кабинет</h1></div>

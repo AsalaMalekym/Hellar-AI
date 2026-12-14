@@ -15,6 +15,8 @@
     for (const field of ['aria-label','alt','title']) {
       for (const el of document.querySelectorAll('['+field+']')) el.setAttribute(field,t(el.getAttribute(field)));
     }
+    const phoneLink=document.querySelector('.navcontacts a.tel');
+    if(phoneLink)phoneLink.setAttribute('aria-label',t('Позвонить в Шишку, {phone}').replace('{phone}',phoneLink.textContent.trim()));
     document.title=t(document.title);
     const desc=document.querySelector('meta[name="description"]');
     desc.content=t(desc.content);

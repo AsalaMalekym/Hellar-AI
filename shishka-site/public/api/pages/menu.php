@@ -1,5 +1,6 @@
 <?php
 if (!defined('SHISHKA_PAGE')) { http_response_code(404); exit; }
+require __DIR__.'/_contact.php';
 require_once __DIR__.'/../visit-tools.php';
 $week=weeklyHours();
 $daily=count(array_filter($week,static function($day)use($week){return $day!==$week[0];}))===0;
@@ -17,12 +18,12 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=cards1">
   <link rel="stylesheet" href="floor.css?v=lounge1">
-  <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=lounge1"></script>
+  <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=contact1"></script>
   <script src="catalog.js?v=menu5" defer></script>
   <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
 <script src="floor.js?v=stats1" defer></script>
-  <script src="menu.js?v=cards1" defer></script>
+  <script src="menu.js?v=contact1" defer></script>
   <link rel="stylesheet" href="metrics-choice.css?v=stats1">
 </head>
 <body id="top">
@@ -31,7 +32,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
     <div class="frame navrow">
       <a class="brand" href="#top" aria-label="Шишка, начало страницы"><img src="media/shishka-mark.webp" alt="" width="44" height="44"><span>Шишка</span></a>
       <nav class="mainnav" id="site-nav" aria-label="Навигация"><a href="#menu">Меню</a><a href="#tobacco"><span>Табак</span> <small>18+</small></a><a href="#lounge">Атмосфера</a><a href="#contacts">Контакты</a><a href="#booking" data-open-floor>Забронировать столик</a></nav>
-      <div class="navcontacts"><a class="cabinet-link" href="account.html" aria-label="Личный кабинет"><i data-icon="person"></i><span>Кабинет</span></a><a class="social" href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener" aria-label="Шишка во ВКонтакте"><i data-icon="vk"></i></a><a class="social" href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener" aria-label="Шишка в Telegram"><i data-icon="tg"></i></a><a class="tel" href="tel:+74912520373" aria-label="Позвонить в Шишку, +7 (4912) 52-03-73"><i data-icon="phone"></i><span>+7 (4912) 52-03-73</span></a><button type="button" class="nav-toggle" aria-label="Навигация" aria-expanded="false" aria-controls="site-nav"><i data-icon="bars"></i></button></div>
+      <div class="navcontacts"><a class="cabinet-link" href="account.html" aria-label="Личный кабинет"><i data-icon="person"></i><span>Кабинет</span></a><a class="social" href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener" aria-label="Шишка во ВКонтакте"><i data-icon="vk"></i></a><a class="social" href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener" aria-label="Шишка в Telegram"><i data-icon="tg"></i></a><a class="tel" href="<?= $venueDial ?>" dir="ltr" aria-label="Позвонить в Шишку, <?= $venuePhone ?>"><i data-icon="phone"></i><span><?= $venuePhone ?></span></a><button type="button" class="nav-toggle" aria-label="Навигация" aria-expanded="false" aria-controls="site-nav"><i data-icon="bars"></i></button></div>
     </div>
   </header>
   <main>
@@ -68,7 +69,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
       <h3 class="menu-title" id="tea-title" hidden>Чайная карта</h3>
       <div id="items" class="items"></div>
       <button class="button more" id="more" type="button" hidden>Показать ещё</button>
-      <noscript><p>Чтобы открыть фото и описания меню, включите JavaScript. Уточнить меню можно по телефону <a href="tel:+74912520373">+7 (4912) 52-03-73</a>.</p></noscript>
+      <noscript><p>Чтобы открыть фото и описания меню, включите JavaScript. Уточнить меню можно по телефону <a href="<?= $venueDial ?>" dir="ltr"><?= $venuePhone ?></a>.</p></noscript>
     </section>
     <section id="lounge" class="lounge" aria-labelledby="lounge-heading"><div class="frame lounge-pair">
       <div class="room"><img src="media/interior.webp" loading="lazy" width="640" height="640" alt="Кресла у камина и кирпичные стены в зале «Шишки»"></div>
@@ -76,7 +77,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
     </div></section>
     <section class="contacts frame" id="contacts" aria-labelledby="contact-heading">
       <div><p class="eyebrow">Рязань</p><h2 id="contact-heading">Как нас найти</h2><address>Краснорядская улица, 5<span>Цокольный этаж</span></address>
-        <a class="contact-phone" href="tel:+74912520373">+7 (4912) 52-03-73</a>
+        <a class="contact-phone" href="<?= $venueDial ?>" dir="ltr"><?= $venuePhone ?></a>
         <div class="contact-actions"><button class="button gold" type="button" data-route><i data-icon="route"></i>Как доехать</button><a class="textlink" href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener">Отзывы в Яндекс Картах</a></div>
       </div>
       <div class="map"><iframe title="Кальян-бар «Шишка» на Яндекс Картах" src="https://yandex.ru/map-widget/v1/?ll=39.736767%2C54.628363&amp;z=17&amp;mode=search&amp;oid=66031292933&amp;ol=biz&amp;lang=ru_RU" loading="lazy" allowfullscreen></iframe><a href="https://yandex.ru/maps/org/shishka/66031292933/" target="_blank" rel="noopener">Открыть карту отдельно</a></div>
