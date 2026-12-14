@@ -53,6 +53,11 @@ function exportBalances(){
 if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     try {
         $snapshot=exportBalances();
+        // Keep counts for the release check separate from the private stock file.
+        define('SHISHKA_API',true);
+        require_once __DIR__.'/../public/api/assortment.php';
+        $cards=guestAssortment($snapshot,null,time());
+        $snapshot['menuCount']=$cards['updatedAt']===null?null:count($cards['brands']);
         echo json_encode($snapshot,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
     } catch(Throwable $e){
         $errors=['stock-auth','stock-rights','stock-format','stock-warehouse','stock-no-companies','stock-no-warehouses','stock-warehouse-not-found','stock-source'];

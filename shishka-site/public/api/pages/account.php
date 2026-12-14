@@ -5,8 +5,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
-<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=visit2"><link rel="stylesheet" href="floor.css?v=visits4">
-<script src="visit-languages.js?v=2"></script><script src="preferences.js?v=seating1"></script><script src="floor.js?v=seating2" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=visit2" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=seating1" defer></script>
+<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=menu5"><link rel="stylesheet" href="floor.css?v=visits4">
+<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=seating1"></script><script src="floor.js?v=seating2" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=seating1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -58,6 +58,11 @@
   <div id="stock-meta" class="stock-meta"></div>
   <p class="feedback" id="stock-status" role="status" hidden></p>
   <div id="stock-catalog" hidden>
+    <div class="stock-views" id="stock-views" role="group" aria-label="Склад">
+      <button type="button" class="acc-btn" data-view="all" aria-pressed="true" data-t>Все</button>
+      <button type="button" class="acc-btn" data-view="tobacco" aria-pressed="false" data-t>Табак</button>
+      <button type="button" class="acc-btn" data-view="menu" aria-pressed="false" data-t>В меню у гостей</button>
+    </div>
     <div class="stock-filters"><label><span data-stock-text="search">Поиск по материалам и категориям</span><input type="search" id="stock-search" autocomplete="off"></label><label><span data-t>Склад</span><select id="stock-location"></select></label><label><span data-t>Категория</span><select id="stock-category"></select></label><label class="buy-filter"><input type="checkbox" id="stock-buy"><span data-t>К закупке</span></label><span class="subtle" id="stock-count" aria-live="polite"></span></div>
     <div id="stock-results"></div>
   </div>

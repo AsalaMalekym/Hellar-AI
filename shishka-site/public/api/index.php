@@ -34,6 +34,11 @@ try {
     if ($method==='POST' && $action==='captcha') result(issueCaptcha($p));
     if ($method==='POST' && $action==='captcha-confirm') result(confirmCaptcha($p));
     if (!enteredSite()) reject('entry',403);
+    if ($method==='GET' && $action==='assortment') {
+        session_write_close();
+        require_once __DIR__.'/stock.php';
+        result(guestAssortment(stockReadFile('snapshot'),stockReadFile('problem'),time()));
+    }
     if ($method==='GET' && $action==='rates') result(rates());
     $u=currentUser(false);
     if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf'],'methods'=>methods()]);

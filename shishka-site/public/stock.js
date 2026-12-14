@@ -18,7 +18,15 @@ window.createShishkaStock=function({api,ui}) {
     if(cl)el.className=cl;
     return el;
   }
-  let editing=null;
+  let editing=null,view='all';
+  function selectView(next) {
+    view=next;
+    for(const button of $('views').children) button.setAttribute('aria-pressed',String(button.dataset.view===view));
+    $('location').parentElement.hidden=$('category').parentElement.hidden=view!=='all';
+  }
+  for(const button of $('views').children)button.onclick=()=>{
+    resetFilters();selectView(button.dataset.view);showRows();
+  };
   const collate=(a,b)=>a.localeCompare(b,ui.prefs.lang,{numeric:true,sensitivity:'base'});
   function groups(){
     return snapshot?.warehouses|| (snapshot?.warehouse?[{key:'legacy',warehouse:snapshot.warehouse,items:snapshot.items}]:[]);
@@ -66,6 +74,7 @@ window.createShishkaStock=function({api,ui}) {
     const category=$('category').value,buy=$('buy').checked;
     const rows=[];
     for(const group of selected)for(const item of group.items){
+      if(view==='tobacco'&&!item.tobacco || view==='menu'&&!item.onMenu)continue;
       const cat=item.category||strings('uncategorized');
       const shortage=Number.isFinite(item.quantity)&&Number.isFinite(item.minimum)?Math.max(0,item.minimum-item.quantity):null;
       if(category&&cat!==category||buy&&!(shortage>0))continue;
@@ -76,7 +85,7 @@ window.createShishkaStock=function({api,ui}) {
     const total=all.reduce((n,g)=>n+g.items.length,0);
     $('count').textContent=strings('items')+' · '+number(rows.length)+(rows.length!==total?' / '+number(total):'');
     if(!rows.length){
-      body.append(plain('p',buy&&!query?ui.t('Нет позиций ниже заданного минимума.'):query||category?ui.t('Ничего не найдено'):strings('empty'),'subtle'));return;
+      body.append(plain('p',view==='menu'&&!buy&&!query?ui.t('Список для гостей пуст или временно недоступен.'):buy&&!query?ui.t('Нет позиций ниже заданного минимума.'):query||category?ui.t('Ничего не найдено'):strings('empty'),'subtle'));return;
     }
     rows.sort((a,b)=>collate(a.group.warehouse,b.group.warehouse)||a.group.key.localeCompare(b.group.key)||collate(a.cat,b.cat)||collate(a.item.name,b.item.name));
     const table=document.createElement('table');table.className='stock-table';
@@ -112,7 +121,7 @@ window.createShishkaStock=function({api,ui}) {
     const meta=[];
     $('warehouse').textContent=groups().length===1?groups()[0].warehouse:'';
     if(snapshot?.configured){
-      meta.push(strings('cadence'));
+      if(!snapshot.updatedAt)meta.push(strings('cadence'));
       if(snapshot.updatedAt)meta.push(strings('asof')+' · '+stamp(snapshot.updatedAt)+' ('+strings('msk')+')');
       if((snapshot.error||requestError)&&snapshot.lastAttempt)meta.push(strings('attempt')+' · '+stamp(snapshot.lastAttempt)+' ('+strings('msk')+')');
     }
@@ -145,7 +154,7 @@ window.createShishkaStock=function({api,ui}) {
   }
   function onVisible(){if(!document.hidden&&active)refresh();}
   function resetFilters(){
-    $('search').value='';$('location').replaceChildren();$('category').replaceChildren();$('buy').checked=false;
+    selectView('all');$('search').value='';$('location').replaceChildren();$('category').replaceChildren();$('buy').checked=false;
     if($('editor').open)$('editor').close();
   }
   window.addEventListener('pagehide',()=>{

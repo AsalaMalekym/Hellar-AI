@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 if (!defined('SHISHKA_API')) { http_response_code(404); exit; }
+require_once __DIR__.'/assortment.php';
 function stockReadFile($name) {
     $path=__DIR__.'/stock-cache/'.$name.'.php';
     if(!is_file($path))return null;
@@ -17,11 +18,17 @@ function stockStatus() {
     $problem=$failure && (!$updated || $attempt>$updated);
     $minimums=query('SELECT item_key,minimum FROM stock_minimums')->fetchAll(PDO::FETCH_KEY_PAIR);
     $groups=[];$legacy=[];
+    $visible=array_column(guestAssortment($data,$failure,time())['brands'],'name','id');
     foreach(($data['warehouses']??($data?[$data]:[])) as $group){
         $rows=[];
         foreach($group['items'] as $row){
             if(!is_array($row)||!isset($row['name'])||!array_key_exists('quantity',$row))reject('stock-format',503);
             $item=['name'=>$row['name'],'unit'=>$row['unit']??'','category'=>$row['category']??'','quantity'=>$row['quantity']];
+            if(menuLocation($group['warehouse']) && isTobaccoRow($row)){
+                $id=menuPhotoId($row);
+                $item['tobacco']=true;
+                $item['onMenu']=isset($visible[$id]) && menuInStock($row);
+            }
             if(isset($row['key'])){
                 $item['key']=$row['key'];
                 $item['minimum']=isset($minimums[$row['key']])?(float)$minimums[$row['key']]:null;

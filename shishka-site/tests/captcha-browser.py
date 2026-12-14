@@ -1,5 +1,6 @@
 """Browser regression against an isolated PHP instance with a private local test mailbox."""
 import os
+import json
 import re
 import shutil
 import socket
@@ -65,7 +66,32 @@ def check_browser(site, mailbox):
         assert missing==[[422,"captcha"],[422,"captcha"]]
         driver.get(site+"/#menu")
         shown("#menu-search")
+        shown("#tariffs .tariff")
+        assert len(driver.find_elements(By.CSS_SELECTOR, "#tariffs .tariff"))==5
+        assert [re.sub(r"\D","",x.text) for x in driver.find_elements(By.CSS_SELECTOR,".tariff bdi")]==["1000","1200","1600","1800","2000"]
         assert shown(".hero-hours").text == "Ежедневно · 11:00–23:00"
+        # This temporary cache belongs only to the loopback test site.
+        sample=PUBLIC/"api"/"stock-cache"/"snapshot.php"
+        fixture={"updatedAt":int(time.time()),"warehouses":[{"warehouse":"ул. Краснорядская ,д. 5","items":[
+            {"name":"Табак Bonche","category":"Материалы / Табак","quantity":20,"key":"private"},
+            {"name":"Табак Darkside","category":"Материалы / Табак","quantity":0},
+            {"name":"Tea","category":"Материалы / Чай","quantity":12}]}]}
+        with sample.open("x") as f:
+            f.write("<?php http_response_code(404); exit; __halt_compiler();\n"+json.dumps(fixture))
+        try:
+            driver.get(site+"/#tobacco")
+            shown("#brand-confirm")
+            assert not driver.find_elements(By.CSS_SELECTOR,".brand-card")
+            assert not driver.find_element(By.ID,"tariffs").is_displayed()
+            driver.execute_script("document.getElementById('brand-confirm').click()")
+            assert shown(".brand-card bdi").text=="Bonche"
+            assert len(driver.find_elements(By.CSS_SELECTOR,".brand-card"))==1
+            wait.until(lambda d:d.execute_script("return document.querySelector('.brand-card img').naturalWidth>0"))
+            assert "₽" not in shown("#brand-panel").text
+            assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
+            print("Verified five prices and the mobile 18+ menu against a private stock fixture.")
+        finally:
+            sample.unlink()
         driver.get(deep_link)
         click("#user-button")
         click("#switch-auth")

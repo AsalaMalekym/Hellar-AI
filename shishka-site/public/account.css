@@ -62,3 +62,7 @@ html[data-theme=light] .account-page{--soft:#f3ece2;--field:#fcfaf6;--accent:#d8
 .method-row:disabled{cursor:default}
 #topup-button:disabled{background:var(--soft);color:var(--muted);cursor:default}
 @media(max-width:520px){.stock-filters{grid-template-columns:1fr 1fr}.stock-filters>label:first-child{grid-column:1/-1}.stock-filters #stock-count{text-align:end}.stock-table td,.stock-table th{font-size:.9rem}}
+
+.stock-views{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1.2rem}
+.stock-views .acc-btn[aria-pressed=true]{background:#dec18d;color:#241a10;border-color:#dec18d}
+.stock-views+.stock-filters{margin-top:1rem}

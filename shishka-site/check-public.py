@@ -23,9 +23,21 @@ def main():
     assert read("captcha.js?v=3")[0]==200 and read("gate-page.js?v=3")[0]==200
     status,body,_=read("api/index.php?action=entry-state")
     assert status==200 and json.loads(body)["entered"] is False and json.loads(body)["csrf"]
-    for action in ("state","floor"):
+    for action in ("state","floor","stock","assortment"):
         status,body,_=read("api/index.php?action="+action)
         assert status==403 and json.loads(body)["error"]=="entry",action
+    from pathlib import Path
+    root=Path(__file__).parent / "public"
+    for path in ("catalog.js","menu.js","stock.js"):
+        status,body,_=read(path+"?v=menu5")
+        assert status==200 and body==(root/path).read_bytes(),path
+    from concurrent.futures import ThreadPoolExecutor
+    def photo(path):
+        status,body,_=read(path.relative_to(root).as_posix()+"?v=1")
+        assert status==200 and body==path.read_bytes(),path
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(photo, sorted((root/"media"/"brands").glob("*.webp"))))
+    print("Verified published menu scripts and product thumbnails against the release.")
     print("Fresh guests see the CAPTCHA on all entry URLs; visitor APIs require an approved session.")
 
 if __name__=="__main__":

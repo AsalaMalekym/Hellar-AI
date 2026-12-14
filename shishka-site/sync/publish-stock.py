@@ -77,13 +77,19 @@ def main():
                 print("Saby warehouse selection:", code, file=sys.stderr)
                 code = "stock-warehouse"
             raise ValueError(code if code in ERRORS else "stock-source")
-        snapshot = stock_data(json.loads(run.stdout))
+        source = json.loads(run.stdout)
+        snapshot = stock_data(source)
+        menu_count = source.get("menuCount")
     except (KeyError, TypeError, ValueError) as error:
         code = str(error) if str(error) in ERRORS else "stock-format"
         publish("problem", {"error":code, "lastAttempt":int(time.time())})
         print("Stock export:", code, file=sys.stderr)
         return 1
     publish("snapshot", snapshot)
+    if type(menu_count) is int:
+        print(f"Matched {menu_count} guest menu entries.")
+    else:
+        print("::warning::No usable menu assortment in this export.")
     groups = snapshot["warehouses"]
     quantities = [row for group in groups for row in group["items"] if row["quantity"] is not None]
     categories = {row["category"] for row in quantities if row["category"]}

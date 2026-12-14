@@ -130,7 +130,7 @@
 
     const related = element('section', '', 'related');
     const recGrid = element('div', '', 'rec-grid');
-    const others = products.filter(other => other.id !== item.id);
+    const others = products.filter(other => other.id !== item.id && (item.family==='hookah')===(other.family==='hookah'));
     const byRelevance = other => (other.group === item.group ? 4 : 0) + (other.family === item.family ? 2 : 0);
     const recommendations = others.sort((a,b) => byRelevance(b) - byRelevance(a)).slice(0,3);
     for (const other of recommendations) recGrid.append(productButton(other, true));
@@ -150,35 +150,156 @@
     if (wasOpen) heading.focus({preventScroll:true});
   }
 
-  const groups = ['Все', ...new Set(products.map(item => item.group))];
+  // Load the list only when a visitor asks for the adult section.
+  const tobacco='Табак';
+  const brandPanel=document.querySelector('#brand-panel');
+  const brandList=document.querySelector('#brand-list');
+  const brandNote=document.querySelector('#brand-note');
+  const brandConfirm=document.querySelector('#brand-confirm');
+  const brandReload=document.querySelector('#brand-reload');
+  const amounts=document.querySelector('#tariffs');
+  const status=document.querySelector('#menu-status');
+  const empty=document.querySelector('#menu-empty');
+  const menuTip=document.querySelector('.menu-tip');
+  const searchLabel=document.querySelector('.menu-search span');
+  let confirmed=false, stock=null, loading=false, failed=false, lastFetch=0;
+  let previousSearch='', brandSearch='';
+  const groups = ['Все','Кальяны',tobacco,...new Set(products.filter(p=>p.family!=='hookah').map(p=>p.group))];
   const search=document.getElementById('menu-search');
   const normalize=value=>String(value).toLocaleLowerCase(ui.prefs.lang).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim();
-  const searchable=new Map(products.map(item=>[item,normalize([item.name,item.description,item.group,item.size].filter(Boolean).flatMap(key=>[key,t(key)]).join(' '))]));
-  search.addEventListener('input',()=>{shown=pageSize;renderItems();});
-  document.getElementById('menu-reset').onclick=()=>{search.value='';filters.firstElementChild.click();search.focus();};
-  function renderItems(focusIndex) {
-    const terms=normalize(search.value).split(/\s+/).filter(Boolean);
-    const filtered=products.filter(item=>(group==='Все'||item.group===group)&&terms.every(term=>searchable.get(item).includes(term)));
-    document.getElementById('menu-empty').hidden=filtered.length>0;
-    const visible = filtered.slice(0, shown);
-    menu.replaceChildren(...visible.map(item => productButton(item, false)));
-    more.hidden = visible.length >= filtered.length;
-    more.textContent = t('Показать ещё') + ' (' + Math.min(pageSize, filtered.length - visible.length) + ')';
-    document.querySelector('#menu-status').textContent = t('Показано') + ' ' + visible.length + ' ' + t('из') + ' ' + filtered.length;
-    if (focusIndex != null) menu.children[focusIndex]?.focus({preventScroll:true});
+  const searchable=new Map(products.map(item=>{
+    const keys=[item.name,item.description,item.group,item.size];
+    if(item.family==='hookah')keys.push('кальян паровой коктейль');
+    const words=keys.filter(Boolean).flatMap(key=>[key,t(key)]);
+    return [item,normalize(words.join(' '))];
+  }));
+  const terms=()=>normalize(search.value).split(/\s+/).filter(Boolean);
+  function paintBrands(){
+    if(group!==tobacco)return;
+    const valid=Boolean(stock?.updatedAt);
+    brandConfirm.hidden=confirmed;
+    search.parentElement.hidden=!confirmed;
+    brandReload.hidden=!confirmed;brandReload.disabled=loading;
+    brandList.replaceChildren();
+    empty.hidden=true;
+    status.textContent='';
+    if(!confirmed){brandNote.textContent=t('Раздел для совершеннолетних.');return;}
+    if(loading&&!valid){brandNote.textContent=t('Данные загружаются');return;}
+    if(!valid||failed){brandNote.textContent=t('Уточните наличие у мастера.');return;}
+    const timestamp=new Intl.DateTimeFormat(ui.prefs.lang,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(stock.updatedAt*1000);
+    brandNote.textContent=t('Наличие на')+' '+timestamp+' '+t('МСК');
+    if(!stock.brands.length){brandNote.textContent+=' · '+t('Уточните наличие у мастера.');return;}
+    const words=terms();
+    const compact=value=>normalize(value).replace(/[’'\s]/g,'');
+    const matches=stock.brands.filter(row=>words.every(word=>compact(row.name).includes(compact(word))));
+    brandNote.textContent+=' · '+t('Показано')+' '+matches.length+' '+t('из')+' '+stock.brands.length;
+    empty.hidden=matches.length>0;
+    for(const brand of matches){
+      const li=element('li','','brand-card');
+      const img=element('img');
+      img.alt='';
+      img.loading='lazy';
+      img.decoding='async';
+      img.width=360;img.height=360;
+      img.addEventListener('error',()=>{img.hidden=true;});
+      img.src='media/brands/'+brand.id+'.webp?v=1';
+      const name=element('bdi',brand.name);
+      li.append(img,name);
+      if(brand.id==='nash')li.append(element('small',t('Марку уточните у мастера.')));
+      brandList.append(li);
+    }
   }
-  for (const choice of groups) {
-    const button = element('button', t(choice), 'filter');
-    button.type = 'button';
-    button.setAttribute('aria-pressed', String(choice === group));
-    button.addEventListener('click', () => {
-      group = choice;
-      shown = pageSize;
-      for (const option of filters.children) option.setAttribute('aria-pressed', String(option === button));
+  async function loadBrands(force=false){
+    if(group!==tobacco||!confirmed||loading||document.hidden)return;
+    if(!force&&Date.now()-lastFetch<60000){paintBrands();return;}
+    const ctl=new AbortController();
+    const timeout=setTimeout(()=>ctl.abort(),10000);
+    loading=true;paintBrands();
+    try{
+      const response=await fetch('api/index.php?action=assortment',{cache:'no-store',credentials:'same-origin',signal:ctl.signal});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(!Array.isArray(data.brands)||!data.brands.every(b=>/^[a-z]+$/.test(b.id)&&typeof b.name==='string'))throw Error();
+      stock=data;failed=false;
+    }catch{stock=null;failed=true;}
+    finally{clearTimeout(timeout);lastFetch=Date.now();loading=false;paintBrands();}
+  }
+  brandConfirm.onclick=()=>{confirmed=true;loadBrands(true);document.getElementById('brand-title').focus({preventScroll:true});};
+  brandReload.onclick=()=>loadBrands(true);
+  setInterval(()=>loadBrands(),90000);
+  document.addEventListener('visibilitychange',()=>loadBrands());
+  window.addEventListener('pageshow',()=>loadBrands());
+  search.addEventListener('input',()=>{shown=pageSize;renderItems();});
+  document.getElementById('menu-reset').onclick=()=>{
+    search.value='';
+    if(group!==tobacco)filters.firstElementChild.click();
+    else paintBrands();
+    search.focus();
+  };
+  function renderItems(focusIndex) {
+    const lookingAtBrands=group===tobacco;
+    brandPanel.hidden=!lookingAtBrands;
+    menuTip.hidden=lookingAtBrands;
+    amounts.hidden=menu.hidden=more.hidden=lookingAtBrands;
+    searchLabel.textContent=t(lookingAtBrands?'Поиск по марке':'Поиск в меню');
+    search.parentElement.hidden=lookingAtBrands&&!confirmed;
+    if(lookingAtBrands){paintBrands();return;}
+    const words=terms();
+    const filtered=products.filter(item=>{
+      if(group!=='Все'&&item.group!==group)return false;
+      return words.every(term=>searchable.get(item).includes(term)||priceText(item).replace(/\s/g,'').includes(term));
+    });
+    const offers=filtered.filter(item=>item.family==='hookah');
+    const teas=filtered.filter(item=>item.family!=='hookah');
+    empty.hidden=filtered.length>0;
+    amounts.hidden=!offers.length;
+    amounts.replaceChildren();
+    if(offers.length){
+      const rows=element('div','','tariff-list');
+      rows.append(element('h3',t('Кальяны')));
+      if(offers.some(item=>item.id.startsWith('weekday')))rows.append(element('p',t('Бизнес')+' · '+t('По будням с 12:00 до 16:00.'),'tariff-hours'));
+      for(const offer of offers){
+        const row=element('button','','tariff');
+        row.type='button';
+        row.append(element('span',t(offer.name)),element('bdi',priceText(offer)));
+        row.addEventListener('click',()=>showProduct(offer));
+        rows.append(row);
+      }
+      amounts.append(productImage(offers.length===1?offers[0]:products.find(p=>p.id==='classic-hookah')),rows);
+    }
+    const visible=teas.slice(0,shown);
+    menu.hidden=!visible.length;
+    menu.replaceChildren(...visible.map(item=>productButton(item,false)));
+    more.hidden=visible.length>=teas.length;
+    more.textContent=t('Показать ещё')+' ('+Math.min(pageSize,teas.length-visible.length)+')';
+    status.textContent=t('Показано')+' '+(visible.length+offers.length)+' '+t('из')+' '+filtered.length;
+    if(focusIndex!=null)menu.children[focusIndex]?.focus({preventScroll:true});
+  }
+  for(const choice of groups){
+    const button=element('button',t(choice)+(choice===tobacco?' 18+':''),'filter');
+    button.type='button';
+    button.setAttribute('aria-pressed',String(choice===group));
+    if(choice===tobacco)button.setAttribute('aria-controls','brand-panel');
+    button.addEventListener('click',()=>{
+      if(choice===tobacco&&group!==tobacco){previousSearch=search.value;search.value=brandSearch;}
+      if(choice!==tobacco&&group===tobacco){brandSearch=search.value;search.value=previousSearch;}
+      group=choice;
+      shown=pageSize;
+      for(const option of filters.children)option.setAttribute('aria-pressed', String(option===button));
+      if(group===tobacco||location.hash==='#tobacco')history.replaceState(null,'',group===tobacco?'#tobacco':'#menu');
       renderItems();
+      if(group===tobacco)loadBrands();
     });
     filters.append(button);
   }
+  function followMenuLink(){
+    if(location.hash==='#tobacco'){
+      filters.children[2].click();
+      document.getElementById('menu').scrollIntoView({behavior:'instant'});
+    }else if(location.hash==='#menu'&&group===tobacco)filters.firstElementChild.click();
+  }
+  window.addEventListener('hashchange',followMenuLink);
+  followMenuLink();
   more.addEventListener('click', () => {
     const firstNew = shown;
     shown += pageSize;

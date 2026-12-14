@@ -1,13 +1,49 @@
 // Названия и цены из меню «Шишки». Изображения иллюстрируют позиции.
 window.shishkaMenu = [
   {
+    "id": "weekday",
+    "name": "Бизнес",
+    "group": "Кальяны",
+    "family": "hookah",
+    "description": "По будням с 12:00 до 16:00.",
+    "image": "hookah-03",
+    "price": 1000
+  },
+  {
+    "id": "weekday-blend",
+    "name": "Бизнес + сигарный лист",
+    "group": "Кальяны",
+    "family": "hookah",
+    "description": "По будням с 12:00 до 16:00.",
+    "image": "hookah-02",
+    "price": 1200
+  },
+  {
     "id": "classic-hookah",
-    "name": "Паровой коктейль",
-    "group": "Паровые коктейли",
+    "name": "Стандарт",
+    "group": "Кальяны",
     "family": "hookah",
     "description": "Классический паровой коктейль.",
     "image": "hookah-04",
-    "price": 1400
+    "price": 1600
+  },
+  {
+    "id": "cigar-blend",
+    "name": "Стандарт + сигарный лист",
+    "group": "Кальяны",
+    "family": "hookah",
+    "description": "Микс с добавлением сигарного листа.",
+    "image": "hookah-02",
+    "price": 1800
+  },
+  {
+    "id": "cigar-leaf",
+    "name": "На сигарном листе",
+    "group": "Кальяны",
+    "family": "hookah",
+    "description": "Коктейль на основе сигарного листа.",
+    "image": "hookah-01",
+    "price": 2000
   },
   {
     "id": "alpine",
@@ -37,15 +73,6 @@ window.shishkaMenu = [
     "description": "Утёсный улун с оттенком сухофруктов.",
     "image": "tea-16",
     "price": 470
-  },
-  {
-    "id": "cigar-leaf",
-    "name": "На сигарном листе",
-    "group": "Паровые коктейли",
-    "family": "hookah",
-    "description": "Коктейль на основе сигарного листа.",
-    "image": "hookah-01",
-    "price": 1400
   },
   {
     "id": "taiga",
@@ -288,23 +315,5 @@ window.shishkaMenu = [
     "description": "Молодой пуэр с ореховым послевкусием.",
     "image": "tea-29",
     "price": "от 420 ₽"
-  },
-  {
-    "id": "cigar-blend",
-    "name": "С добавлением сигарного листа",
-    "group": "Паровые коктейли",
-    "family": "hookah",
-    "description": "Микс с добавлением сигарного листа.",
-    "image": "hookah-02",
-    "price": 1200
-  },
-  {
-    "id": "weekday",
-    "name": "Бизнес паровой коктейль (по будням)",
-    "group": "Паровые коктейли",
-    "family": "hookah",
-    "description": "По будням с 12:00 до 16:00.",
-    "image": "hookah-03",
-    "price": 1000
   }
 ];

@@ -15,12 +15,12 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
   <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="style.css?v=hours1">
+  <link rel="stylesheet" href="style.css?v=menu5">
   <link rel="stylesheet" href="floor.css?v=visits4">
-  <script src="visit-languages.js?v=hours1"></script><script src="preferences.js?v=seating1"></script>
-  <script src="catalog.js" defer></script>
+  <script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=seating1"></script>
+  <script src="catalog.js?v=menu5" defer></script>
   <script src="floor.js?v=seating2" defer></script>
-  <script src="menu.js?v=visit2" defer></script>
+  <script src="menu.js?v=menu5" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#menu">Перейти к меню</a>
@@ -49,11 +49,21 @@ $shift=$week[(int)venueNow()->format('N')-1];
       </div>
     </section>
     <section class="catalog frame" id="menu" aria-labelledby="menu-heading">
-      <div class="section-head"><div><p class="eyebrow">Кальяны и чай</p><h2 id="menu-heading">Меню</h2></div><p class="menu-tip">Нажмите на фото, чтобы посмотреть<br class="wide-only"> описание, цену и похожие позиции.</p></div>
-      <label class="menu-search"><span>Поиск в меню</span><input id="menu-search" type="search" autocomplete="off" aria-controls="items"></label>
+      <div class="section-head"><div><p class="eyebrow">Кальяны и чай</p><h2 id="menu-heading">Меню</h2></div><p class="menu-tip"><a class="textlink" href="#booking" data-open-floor>Забронировать столик</a></p></div>
       <div id="filters" class="filters" role="group" aria-label="Разделы меню"></div>
+      <label class="menu-search"><span>Поиск в меню</span><input id="menu-search" type="search" autocomplete="off" aria-controls="tariffs items brand-list"></label>
       <p class="sr" id="menu-status" role="status"></p>
+      <section id="brand-panel" aria-labelledby="brand-title" hidden>
+        <div class="brand-heading">
+          <div><h3 id="brand-title" tabindex="-1">Табак</h3><p id="brand-note" role="status"></p></div>
+          <button type="button" class="button outline" id="brand-confirm">Мне есть 18 лет</button>
+          <button type="button" class="textlink" id="brand-reload" hidden>Обновить</button>
+        </div>
+        <p class="brand-help">На фото примеры упаковок. Вкусы и наличие уточняйте у мастера.</p>
+        <ul id="brand-list"></ul>
+      </section>
       <div id="menu-empty" hidden><p>Ничего не найдено</p><button type="button" class="textlink" id="menu-reset">Сбросить фильтры</button></div>
+      <div id="tariffs" hidden></div>
       <div id="items" class="items"></div>
       <button class="button more" id="more" type="button" hidden>Показать ещё</button>
       <noscript><p>Чтобы открыть фото и описания меню, включите JavaScript. Уточнить меню можно по телефону <a href="tel:+74912520373">+7 (4912) 52-03-73</a>.</p></noscript>
