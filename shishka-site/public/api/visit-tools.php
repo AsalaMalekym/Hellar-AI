@@ -38,14 +38,17 @@ function duringHours($start,$end){
     foreach(openingWindows(weeklyHours(),$start,$end) as [$a,$b])if($a<=$start && $end<=$b)return true;
     return false;
 }
+// The venue allocates a service window internally. Guests choose only arrival.
+function reservationEnd($start){
+    return (new DateTimeImmutable($start,new DateTimeZone('Europe/Moscow')))->modify('+2 hours')->format('Y-m-d H:i');
+}
 function nextVisitSlot(DateTimeImmutable $now){
     $start=$now->setTimestamp((int)(ceil(($now->getTimestamp()+60)/1800)*1800));
     $stamp=$start->format('Y-m-d H:i');
     foreach(openingWindows(weeklyHours(),$stamp,$start->modify('+7 days')->format('Y-m-d H:i')) as [$open,$close]){
         $from=max($stamp,$open);
         if($from>=$close)continue;
-        $to=min($close,(new DateTimeImmutable($from,$now->getTimezone()))->modify('+2 hours')->format('Y-m-d H:i'));
-        return ['date'=>substr($from,0,10),'from'=>substr($from,11),'to'=>substr($to,11)];
+        return ['date'=>substr($from,0,10),'from'=>substr($from,11)];
     }
     return null;
 }
@@ -67,8 +70,7 @@ function suggestPlaces($p){
     $guests=filter_var($p['guests']??null,FILTER_VALIDATE_INT);
     if(!isset($layout[$preferred])||!$guests||$guests<1||$guests>6)reject('invalid');
     $zone=new DateTimeZone('Europe/Moscow');
-    $a=new DateTimeImmutable($start,$zone);$b=new DateTimeImmutable($end,$zone);
-    $duration=$b->getTimestamp()-$a->getTimestamp();
+    $a=new DateTimeImmutable($start,$zone);
     $from=max($start,venueNow()->format('Y-m-d H:i'));
     $limit=$a->modify('+7 days')->format('Y-m-d H:i');
     if($from>$limit)return ['options'=>[]];
@@ -79,15 +81,15 @@ function suggestPlaces($p){
         if($table['seats']<$guests)continue;
         foreach($spans as [$open,$close]){
             $cursor=max($from,$open);$stop=min($close,$limit);
-            $finish=static function($s)use($duration,$zone){return (new DateTimeImmutable($s,$zone))->modify('+'.$duration.' seconds')->format('Y-m-d H:i');};
+            $finish=static function($s)use($close){return min($close,reservationEnd($s));};
             foreach($occupied[$id]??[] as $busy){
                 if($busy['end_at']<=$cursor)continue;
                 if($busy['start_at']>=$finish($cursor))break;
                 $cursor=$busy['end_at'];
             }
             $until=$finish($cursor);
-            if($until>$stop)continue;
-            $options[]=['table'=>$id,'label'=>$table['label'],'start'=>$cursor,'end'=>$until,'seats'=>$table['seats']];
+            if($cursor>=$stop || $until>$stop)continue;
+            $options[]=['table'=>$id,'label'=>$table['label'],'start'=>$cursor,'seats'=>$table['seats']];
             break;
         }
     }

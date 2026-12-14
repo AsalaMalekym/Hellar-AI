@@ -46,7 +46,7 @@ def check_browser(site, mailbox):
         deep_link=site+"/account.html?from=guest#settings"
         driver.get(deep_link)
         shown("#site-entry")
-        assert not driver.find_elements(By.ID,"panel-wallet")
+        assert not driver.find_elements(By.ID,"panel-visits")
         click("#entry-check button")
         shown("#panel-settings")
         assert driver.current_url==deep_link
@@ -199,6 +199,16 @@ def check_browser(site, mailbox):
         assert shown("#floor-details h3").text=="Камин" and shown("#floor-party").get_attribute("value")=="2"
         click("#floor-form [type=submit]")
         shown("#floor-again")
+        def venue_message():
+            msg=message_from_bytes(mailbox.read_bytes())
+            if msg["To"]=="venue@example.invalid":
+                return (msg.get_payload(decode=True) or b"").decode()
+        notice=wait.until(lambda _:venue_message())
+        assert all(t in notice for t in ("Новая бронь","18:00","Камин","Гостей — 2","guest@example.invalid",date))
+        assert "20:00" not in notice
+        driver.get(site+"/account.html")
+        shown("#account-visits [data-calendar]")
+        assert not driver.find_elements(By.CSS_SELECTOR,"#wallet,#balance,#panel-wallet")
         # Resume a mail offer after the sign-in screen has outlasted its initial start minute.
         now=datetime.now(ZoneInfo("Europe/Moscow"))
         earlier=now-timedelta(minutes=5)
@@ -210,7 +220,7 @@ def check_browser(site, mailbox):
         shown("#floor-form")
         restored=shown("#floor-date").get_attribute("value")+" "+shown("#floor-from").get_attribute("value")
         assert restored>=now.strftime("%Y-%m-%d %H:%M")
-        assert shown("#floor-to").get_attribute("value")==until.strftime("%H:%M")
+        assert not driver.find_elements(By.ID,"floor-to")
         driver.delete_all_cookies()
         driver.get(site+"/index.php")
         shown("#site-entry")
@@ -249,7 +259,7 @@ def main():
         with (root/"php.log").open("w") as log:
             server=subprocess.Popen(["php","-d","sendmail_path="+str(send),"-d","session.save_path="+temp,
                                      "-S",f"127.0.0.1:{port}","-t",str(PUBLIC),str(router)],
-                                    env={**os.environ,"SHISHKA_PRIVATE_DIR":str(private),"SHISHKA_RESEND_KEY":""},
+                                    env={**os.environ,"SHISHKA_PRIVATE_DIR":str(private),"SHISHKA_RESEND_KEY":"","SHISHKA_BOOKING_INBOX":"venue@example.invalid"},
                                     stdout=log,stderr=log)
             try:
                 for _ in range(70):

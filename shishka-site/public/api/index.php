@@ -8,7 +8,6 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 require __DIR__.'/core.php';
 require __DIR__.'/captcha.php';
-require __DIR__.'/payments.php';
 require __DIR__.'/registration.php';
 require __DIR__.'/recovery.php';
 require __DIR__.'/bookings.php';
@@ -23,7 +22,6 @@ try {
     if ((int)($_SERVER['CONTENT_LENGTH']??0)>20000) reject('invalid',413);
     $raw=(string)file_get_contents('php://input',false,null,0,20001);
     if (strlen($raw)>20000) reject('invalid',413);
-    if (strpos($action,'notice-')===0) webhook($action,$raw);
     sessionOpen();
     $p=[];
     if ($method==='POST') {
@@ -41,7 +39,7 @@ try {
     }
     if ($method==='GET' && $action==='rates') result(rates());
     $u=currentUser(false);
-    if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf'],'methods'=>methods()]);
+    if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf']]);
     if ($method==='POST' && in_array($action,['login','request-code','request-reset'],true))consumeCaptchaPass($action,$p);
     if ($method==='POST' && $action==='request-reset')result(requestPasswordReset($p));
     if ($method==='POST' && $action==='reset-password')result(finishPasswordReset($p));
@@ -128,16 +126,6 @@ try {
             query('UPDATE users SET admin=1 WHERE id=?',[$u['id']]);
         });
         result(['user'=>currentUser()]);
-    }
-    if ($method==='GET' && $action==='wallet') {
-        $balance=(int) query("SELECT coalesce(sum(credit),0) FROM orders WHERE owner=? AND status='paid'",[$u['id']])->fetchColumn();
-        $orders=query('SELECT id,provider,currency,amount,credit,status,url,created FROM orders WHERE owner=? ORDER BY created DESC,rowid DESC LIMIT 100',[$u['id']])->fetchAll();
-        result(['balance'=>$balance,'orders'=>$orders]);
-    }
-    if ($method==='POST' && $action==='topup') result(newOrder($u,$p));
-    if ($method==='POST' && $action==='check') {
-        $o=one('SELECT * FROM orders WHERE owner=? AND id=?',[$u['id'],value($p,'id')]); if (!$o) reject('invalid',404);
-        limitAttempts('check-'.$u['id'],40,60); refreshOrder($o); result(['ok'=>true]);
     }
     if (in_array($action,['bookings','book','delete'],true)) {
         if (!(int)$u['admin']) reject('denied',403);

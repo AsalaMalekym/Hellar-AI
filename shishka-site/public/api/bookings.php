@@ -2,6 +2,8 @@
 declare(strict_types=1);
 if (!defined('SHISHKA_API')) { http_response_code(404); exit; }
 
+require_once __DIR__.'/booking-mail.php';
+
 function roomLayout() {
     static $layout;
     if ($layout === null) {
@@ -29,10 +31,15 @@ function bookingTableKey($label) {
     return $aliases[$key]??$key;
 }
 function visitPeriod($p) {
-    $date=parseDate(value($p,'date',10)); $from=value($p,'from',5); $to=value($p,'to',5);
-    foreach ([$from,$to] as $time) if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D',$time)) reject('invalid');
-    if ($from===$to) reject('invalid');
-    return [$date->format('Y-m-d').' '.$from,($to<$from?$date->modify('+1 day'):$date)->format('Y-m-d').' '.$to];
+    $day=parseDate(value($p,'date',10));
+    $from=value($p,'from',5);
+    if(!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D',$from))reject('invalid');
+    $start=$day->format('Y-m-d').' '.$from;
+    $finish=reservationEnd($start);
+    foreach(openingWindows(weeklyHours(),$start,$finish) as [$open,$close]){
+        if($open<=$start && $start<$close)return [$start,min($close,$finish)];
+    }
+    return [$start,$finish]; // duringHours rejects closed times, suggestions can still offer another day.
 }
 function bookingRows($start,$end) {
     return query('SELECT b.id,b.label,b.start_at,b.end_at,b.note,d.guests,u.name AS guest_name,u.login AS email,coalesce(s.status,\'booked\') AS status,coalesce(s.confirmed,0) AS confirmed,s.ended_at,EXISTS(SELECT 1 FROM walk_ins w WHERE w.booking=b.id) AS walk_in
@@ -99,6 +106,7 @@ function saveBooking($p,$visitor=null) {
         }
         $stored=$id?one('SELECT b.id,b.start_at,b.label,b.end_at,d.guests FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id WHERE b.id=?',[$id]):null;
         if ($id && !$stored) reject('missing',404);
+        if($stored && $stored['start_at']===$start)$end=$stored['end_at'];
         $count=$guests??($stored['guests']??null);
         if ($table && $count!==null && $count>$table['seats']) reject('guests');
         if($id && one("SELECT booking FROM visit_state WHERE booking=? AND status IN ('done','absent')",[$id]))reject('invalid',409);
@@ -112,25 +120,30 @@ function saveBooking($p,$visitor=null) {
         if($remind)query('INSERT INTO visit_state(booking,remind) VALUES(?,1)',[$bookingId]);
         if($id && $stored && ($stored['start_at']!==$start || $stored['label']!==$label || $stored['end_at']!==$end))query("UPDATE visit_state SET confirmed=0,delivery='' WHERE booking=?",[$id]);
         if($id && ($stored['start_at']!==$start || $stored['end_at']!==$end || $stored['label']!==$label))notifyReleasedPlace($stored['label']);
-        if($visitor)query('DELETE FROM waitlist WHERE owner=? AND place=? AND start_at<=? AND end_at=?',[$visitor['id'],$key,$start,$end]);
+        if($visitor)query('DELETE FROM waitlist WHERE owner=? AND place=? AND start_at<=? AND end_at>?',[$visitor['id'],$key,$start,$start]);
+        if(!$stored)queueBookingMail($bookingId,'Новая бронь');
+        elseif($stored['start_at']!==$start || $stored['label']!==$label || $stored['guests']!=$count)
+            queueBookingMail($bookingId,'Бронь изменена');
         return ['ok'=>true,'id'=>$bookingId];
     });
 }
 function myVisits($user) {
     $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d H:i');
-    $rows=query( "SELECT b.id,b.label,b.start_at,b.end_at,d.guests,coalesce(s.confirmed,0) AS confirmed,coalesce(s.status,'booked') AS status FROM bookings b JOIN booking_details d ON d.booking_id=b.id LEFT JOIN visit_state s ON s.booking=b.id WHERE d.owner=? AND b.end_at>? AND coalesce(s.status,'booked') IN ('booked','arrived') ORDER BY b.start_at" ,[$user['id'],$now])->fetchAll();
+    $rows=query( "SELECT b.id,b.label,b.start_at,d.guests,coalesce(s.confirmed,0) AS confirmed,coalesce(s.status,'booked') AS status FROM bookings b JOIN booking_details d ON d.booking_id=b.id LEFT JOIN visit_state s ON s.booking=b.id WHERE d.owner=? AND b.end_at>? AND coalesce(s.status,'booked') IN ('booked','arrived') ORDER BY b.start_at" ,[$user['id'],$now])->fetchAll();
     return ['bookings'=>$rows,'waitlist'=>myWaitlist($user)];
 }
 function removeBooking($id,$owner=null){
     $label=transaction(function()use($id,$owner){
-        $row=one('SELECT label FROM bookings WHERE id=?',[$id]);
+        $row=bookingMailDetails($id);
         if(!$row)return null;
         $sql='DELETE FROM bookings WHERE id=?';$args=[$id];
         if($owner!==null){
             $sql.=" AND id IN (SELECT booking_id FROM booking_details WHERE owner=?) AND NOT EXISTS(SELECT 1 FROM visit_state WHERE booking=bookings.id AND status<>'booked')";
             $args[]=$owner;
         }
-        return query($sql,$args)->rowCount()?$row['label']:null;
+        if(!query($sql,$args)->rowCount())return null;
+        queueBookingMail($id,'Бронь отменена',$row);
+        return $row['label'];
     });
     notifyReleasedPlace($label);
 }

@@ -18,7 +18,7 @@ def main():
     for path in ("","index.html","account.html","index.php","account.php"):
         status,body,headers=read(path)
         assert status==200 and b'id="site-entry"' in body,path
-        assert b'id="panel-wallet"' not in body and b'id="menu-search"' not in body,path
+        assert b'id="panel-visits"' not in body and b'id="menu-search"' not in body,path
         assert "frame-ancestors 'none'" in headers.get("Content-Security-Policy","")
     assert read("captcha.js?v=3")[0]==200 and read("gate-page.js?v=3")[0]==200
     status,body,_=read("api/index.php?action=entry-state")
@@ -28,8 +28,8 @@ def main():
         assert status==403 and json.loads(body)["error"]=="entry",action
     from pathlib import Path
     root=Path(__file__).parent / "public"
-    for path in ("catalog.js","menu.js","stock.js"):
-        status,body,_=read(path+"?v=menu5")
+    for path in ("catalog.js","menu.js","stock.js","account.js","floor.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
+        status,body,_=read(path+("?v=menu5" if path in ("catalog.js","stock.js") else "?v=lounge1"))
         assert status==200 and body==(root/path).read_bytes(),path
     from concurrent.futures import ThreadPoolExecutor
     def photo(path):

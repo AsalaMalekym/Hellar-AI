@@ -2,6 +2,7 @@
 declare(strict_types=1);
 if(PHP_SAPI!=='cli'||!getenv('SHISHKA_PRIVATE_DIR'))exit(2);
 define('SHISHKA_API',true);
+putenv('SHISHKA_BOOKING_INBOX=venue@example.invalid');
 $api=__DIR__.'/../public/api/';
 $_SERVER['DOCUMENT_ROOT']=realpath(__DIR__.'/../public');
 foreach(['core','bookings','visit-tools','stock','registration','recovery','visit-notifications','seating'] as $module)require $api.$module.'.php';
@@ -12,11 +13,21 @@ assert(duringHours($date.' 11:00',$date.' 23:00'));
 assert(!duringHours($date.' 10:59',$date.' 11:10'));
 assert(!duringHours($date.' 22:30',$date.' 23:01'));
 $evening=new DateTimeImmutable($date.' 22:05',$now->getTimezone());
-assert(nextVisitSlot($evening)===['date'=>$date,'from'=>'22:30','to'=>'23:00']);
-assert(nextVisitSlot($evening->setTime(23,0))===['date'=>$evening->modify('+1 day')->format('Y-m-d'),'from'=>'11:00','to'=>'13:00']);
+assert(nextVisitSlot($evening)===['date'=>$date,'from'=>'22:30']);
+assert(nextVisitSlot($evening->setTime(23,0))===['date'=>$evening->modify('+1 day')->format('Y-m-d'),'from'=>'11:00']);
 query("INSERT INTO users(id,login,hash,name,theme,lang,currency) VALUES('fixture','guest@example.invalid','x','Guest','dark','ru','RUB')");
-$period=['date'=>$date,'from'=>'18:00','to'=>'20:00','table'=>'fireplace','guests'=>2];
-$b=saveBooking($period+['requestId'=>bin2hex(random_bytes(16))],$u);
+$period=['date'=>$date,'from'=>'18:00','table'=>'fireplace','guests'=>2];
+assert(visitPeriod(['date'=>$date,'from'=>'22:30'])===[$date.' 22:30',$date.' 23:00']);
+assert(visitPeriod($period+['to'=>'18:01'])===[$date.' 18:00',$date.' 20:00']);
+$request=$period+['requestId'=>bin2hex(random_bytes(16))];
+$b=saveBooking($request,$u);
+assert(saveBooking($request,$u)===$b);
+assert(query('SELECT count(*) FROM booking_mail')->fetchColumn()==1);
+assert(deliverBookingMail()===1 && deliverBookingMail()===0);
+$extra=saveBooking(['date'=>$date,'from'=>'22:30','label'=>'Дуо']);
+saveBooking(['date'=>$date,'from'=>'22:00','label'=>'Дуо','id'=>$extra['id']]);
+removeBooking($extra['id']);
+assert(deliverBookingMail()===3);
 $r=suggestPlaces($period);$places=array_column($r['options'],null,'table');
 assert(isset($places['fireplace']) && $places['fireplace']['start']===$date.' 20:00');
 assert($r['options'][0]['start']===$date.' 18:00' && $r['options'][0]['seats']>=2);
@@ -37,7 +48,7 @@ $seated=bookingRows($date.' 16:00',$date.' 16:01')[0];assert($seated['status']==
 try{saveBooking(array_merge($period,['from'=>'17:00','to'=>'18:00','requestId'=>bin2hex(random_bytes(16))]),$guest);throw new Exception('double booking accepted');}
 catch(ApiException $e){assert($e->getMessage()==='overlap');}
 removeBooking($walk['requestId']);
-removeBooking($b['id'],$guest['id']);assert(dispatchWaitlist()['sent']===0);
+removeBooking($b['id'],$guest['id']);assert(deliverBookingMail()===0);assert(dispatchWaitlist()['sent']===0);
 saveHours(['week'=>array_fill(0,7,['18:00','02:00'])]);
 assert(duringHours($date.' 23:00',parseDate($date)->modify('+1 day')->format('Y-m-d').' 01:00'));
 assert(!duringHours($date.' 09:00',$date.' 10:00'));

@@ -1,9 +1,27 @@
-.entry-page{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:1rem;box-sizing:border-box;background:#12110f;color:#f5eee3;color-scheme:dark;font:1rem/1.5 system-ui,sans-serif}
-.entry-card{width:min(100%,25rem);box-sizing:border-box;padding:clamp(1.5rem,6vw,2.5rem);border:1px solid #484034;border-radius:16px;background:#1b1915}
-.entry-card img{display:block;object-fit:contain;margin-bottom:.75rem}
-.entry-brand{margin:0;color:#dfc18a;letter-spacing:.08em}
-.entry-card h1{margin:.4rem 0;font:500 clamp(2rem,7vw,2.8rem)/1.15 Georgia,serif}
-.entry-copy{margin:.75rem 0 1.25rem;color:#cabfb0}
+@font-face{font-family:Cormorant;src:url(fonts/cormorant.woff) format("woff");font-weight:500;font-style:normal;font-display:swap}
+.entry-page{margin:0;min-height:100vh;min-height:100svh;box-sizing:border-box;display:grid;align-items:center;color:#fff4e5;background:#0d0906;color-scheme:dark;font:1rem/1.5 Arial,Helvetica,sans-serif;position:relative;isolation:isolate}
+.entry-page:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090604ad 0%,transparent 65%),url(media/shishka-lounge.webp) 66% center/cover no-repeat}
+.entry-card{margin:4rem max(6vw,(100vw - 1200px)/2);width:min(425px,86vw)}
+.entry-sign{display:flex;align-items:center;gap:18px;color:#edc58b;text-transform:uppercase;letter-spacing:.21em;font-size:.73rem;font-weight:bold}
+.entry-sign img{border-radius:50%;mix-blend-mode:screen}
+.entry-brand{font:500 clamp(6rem,10vw,10rem)/1 Cormorant,Georgia,serif;letter-spacing:-.055em;margin:8px 0 34px -.035em}
+.entry-check-panel{padding:24px 26px;background:#1a110ceb;border:1px solid #735337;border-radius:16px;box-shadow:0 12px 50px #0903003b}
+.entry-card h1{font:500 2.3rem/1.05 Cormorant,Georgia,serif;margin:0}
+.entry-copy{margin:10px 0 20px;font-size:.96rem;color:#d9cbb9;max-width:29ch}
+.entry-card .human-check{margin:0}
+.entry-card .human-button{background:#ebc18a;border:0;color:#231408;font-weight:600;min-height:54px;padding-inline:18px}
+.entry-card .human-button:hover{background:#f9d49f}
+.entry-contact{display:inline-block;margin-top:24px;font-size:.95rem;color:#d5c3a9;letter-spacing:.05em;text-decoration:none}
+@media(max-width:720px){
+.entry-page{align-items:end}
+.entry-page:before{background:linear-gradient(0deg,#0d0906 0%,#0d0906 30%,#0d09068c 52%,transparent 78%),url(media/shishka-lounge.webp) 81% top/auto max(65svh,410px) no-repeat}
+.entry-card{margin:0 auto;width:min(90vw,410px);padding:clamp(170px,33svh,370px) 0 24px;text-align:center}
+.entry-check-panel{text-align:start;padding:20px}
+.entry-sign{justify-content:center;letter-spacing:.17em;font-size:.7rem;gap:10px;color:#ffdbac;text-shadow:0 2px 6px #000}
+.entry-sign img{width:42px;height:42px}
+.entry-brand{font-size:clamp(5.5rem,24vw,7.5rem);margin:2px 0 20px}
+.entry-contact{margin-top:19px}
+}
 .human-check{margin:.8rem 0}
 .human-button{display:flex;align-items:center;gap:.8rem;text-align:start;min-height:48px;width:100%;padding:.65rem .85rem;color:inherit;background:transparent;border:1px solid var(--edge,#76674d);border-radius:8px;font:inherit;cursor:pointer}
 .human-button:focus-visible{outline:2px solid var(--gold,#e2bd79);outline-offset:3px}

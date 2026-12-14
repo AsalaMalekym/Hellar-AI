@@ -57,8 +57,7 @@ function db() {
         CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY, label TEXT NOT NULL, table_key TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL, note TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS booking_details(booking_id TEXT PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE, owner TEXT REFERENCES users(id), guests INTEGER NOT NULL, request_id TEXT, UNIQUE(owner,request_id));
         CREATE INDEX IF NOT EXISTS booking_period ON bookings(table_key,start_at,end_at);
-        CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), provider TEXT NOT NULL, currency TEXT NOT NULL, amount INTEGER NOT NULL, credit INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', external_id TEXT, url TEXT, created INTEGER NOT NULL, UNIQUE(provider,external_id));
-        CREATE INDEX IF NOT EXISTS order_history ON orders(owner,created);");
+        CREATE TABLE IF NOT EXISTS booking_mail(id INTEGER PRIMARY KEY AUTOINCREMENT,subject TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL,retry_at INTEGER NOT NULL DEFAULT 0);");
     return $db;
 }
 function query($sql, $params=[]) { $q=db()->prepare($sql); $q->execute($params); return $q; }
@@ -108,6 +107,11 @@ function httpRequest($url,$payload=null,$headers=[],$auth=null) {
     $raw=curl_exec($ch); $status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
     if (!is_string($raw)||$status<200||$status>299) reject('service',503);
     return $raw;
+}
+function remoteJson($url,$payload,$auth=null,$headers=[]) {
+    $obj=json_decode(httpRequest($url,$payload,array_merge(['Content-Type: application/json'],$headers),$auth),true);
+    if (!is_array($obj)) reject('service',503);
+    return $obj;
 }
 function rates() {
     static $snapshot;

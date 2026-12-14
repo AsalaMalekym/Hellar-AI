@@ -20,6 +20,8 @@
     desc.content=t(desc.content);
   }
   const icons = {
+    bars: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
     person: '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/>',
     vk: '<path fill="currentColor" stroke="none" d="M2 5h3.8c.3 4.7 2.4 7.8 4.1 8.2V5h3.6v4.8c1.8-.2 3.6-2.5 4.3-4.8h3.6c-.6 2.8-2.5 5.3-4.6 6.8 2.1 1.1 4.4 3.3 5.2 6.2h-4c-.9-2.3-2.5-4-4.5-4.3V18h-.5C6.5 18 2.7 13.7 2 5Z"/>',
     tg: '<path fill="currentColor" stroke="none" d="m2.3 10.4 17.9-7c1.2-.4 1.9.2 1.5 1.9L18.6 20c-.2 1.1-.8 1.4-1.7.8l-5.1-3.8-2.4 2.3c-.3.3-.5.5-.9.5l.4-5.2 9.4-8.5c.4-.4 0-.5-.5-.2L6.2 13.3 2 12c-1.2-.3-1.2-1.1.3-1.6Z"/>',
@@ -37,6 +39,20 @@
     }
   }
   addIcons(document);
+  const toggle=document.querySelector('.nav-toggle');
+  const nav=document.getElementById('site-nav');
+  function setNav(open){
+    nav.classList.toggle('expanded',open);
+    toggle.setAttribute('aria-expanded',String(open));
+    if(open)nav.querySelector('a').focus({preventScroll:true});
+  }
+  toggle.addEventListener('click',()=>setNav(!nav.classList.contains('expanded')));
+  document.addEventListener('click',e=>{if(!toggle.contains(e.target))setNav(false);});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&nav.classList.contains('expanded')){setNav(false);toggle.focus();}
+  });
+  document.addEventListener('focusin',e=>{if(!nav.contains(e.target)&&!toggle.contains(e.target))setNav(false);});
+
 
   const productDialog = document.querySelector('#product');
   const routeDialog = document.querySelector('#route');
@@ -106,7 +122,9 @@
     } else {
       const plus = element('span', '+', 'tile-open');
       plus.setAttribute('aria-hidden', 'true');
-      button.append(element('span', priceText(item), 'tile-meta'), plus);
+      const caption=element('span','','tile-meta');
+      caption.append(element('span',t(item.name),'tile-name'),element('bdi',priceText(item)));
+      button.append(caption,plus);
     }
     button.addEventListener('click', () => showProduct(item));
     return button;
@@ -178,6 +196,7 @@
     if(group!==tobacco)return;
     const valid=Boolean(stock?.updatedAt);
     brandConfirm.hidden=confirmed;
+    search.placeholder=searchLabel.textContent;
     search.parentElement.hidden=!confirmed;
     brandReload.hidden=!confirmed;brandReload.disabled=loading;
     brandList.replaceChildren();
@@ -242,6 +261,7 @@
     menuTip.hidden=lookingAtBrands;
     amounts.hidden=menu.hidden=more.hidden=lookingAtBrands;
     searchLabel.textContent=t(lookingAtBrands?'Поиск по марке':'Поиск в меню');
+    search.placeholder=searchLabel.textContent;
     search.parentElement.hidden=lookingAtBrands&&!confirmed;
     if(lookingAtBrands){paintBrands();return;}
     const words=terms();
@@ -297,6 +317,9 @@
       filters.children[2].click();
       document.getElementById('menu').scrollIntoView({behavior:'instant'});
     }else if(location.hash==='#menu'&&group===tobacco)filters.firstElementChild.click();
+  }
+  for(const anchor of document.querySelectorAll('a[href="#tobacco"]')){
+    anchor.addEventListener('click',()=>{if(location.hash==='#tobacco')followMenuLink();});
   }
   window.addEventListener('hashchange',followMenuLink);
   followMenuLink();

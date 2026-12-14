@@ -36,11 +36,11 @@
   }
   function defaults(){
     const start=Math.ceil((Date.now()+60000)/1800000)*1800000;
-    const a=moscowNow(new Date(start)),b=moscowNow(new Date(start+7200000));
-    return {date:a.date,from:a.time,to:b.time};
+    const a=moscowNow(new Date(start));
+    return {date:a.date,from:a.time};
   }
-  function slot(){return {date:$('floor-date').value,from:$('floor-from').value,to:$('floor-to').value};}
-  function valid(s){return s.date&&s.from&&s.to&&s.from!==s.to;}
+  function slot(){return {date:$('floor-date').value,from:$('floor-from').value};}
+  function valid(s){return s.date&&s.from;}
   function isPast(s){const n=moscowNow();return s.date+' '+s.from<n.date+' '+n.time;}
   function note(key){const n=$('floor-notice');if(n){n.hidden=!key;n.textContent=key?t(key):'';}}
   function field(key,id,type,value){
@@ -56,7 +56,7 @@
   }
   function createModal(s){
     dialog.innerHTML='<div class="floor-wrap"><div class="floor-head"><h2 id="floor-title">'+msg('План зала')+'</h2><div class="floor-head-links"><button type="button" class="floor-text-button" id="floor-my" hidden>'+msg('Мои бронирования')+'</button><button class="floor-close" id="floor-close" aria-label="'+msg('Закрыть')+'">×</button></div></div>'+
-    '<div class="floor-time">'+field('Дата','floor-date','date',s.date)+field('Начало','floor-from','time',s.from)+field('Окончание','floor-to','time',s.to)+'<label>'+msg('Гостей')+'<select id="floor-party">'+Array.from({length:6},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label><small class="floor-zone" id="floor-zone"></small></div>'+
+    '<div class="floor-time">'+field('Дата','floor-date','date',s.date)+field('Время прихода','floor-from','time',s.from)+'<label>'+msg('Гостей')+'<select id="floor-party">'+Array.from({length:6},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label><small class="floor-zone" id="floor-zone"></small></div>'+
     '<section class="floor-mine" id="floor-mine" hidden></section><div class="floor-layout"><div><div class="floor-map" role="group" aria-label="'+msg('План зала')+'">'+drawing()+
     '<span class="floor-fixture floor-door">'+msg('Вход')+'</span><span class="floor-fixture floor-till">'+msg('Касса')+'</span><div id="floor-places"></div></div>'+
     '<div class="floor-legend"><span><i class="free"></i>'+msg('Свободно')+'</span><span><i class="busy"></i>'+msg('Занято')+'</span></div></div>'+
@@ -65,7 +65,7 @@
     $('floor-party').onchange=()=>{receipt=null;attempt=null;paint();};
     $('floor-close').onclick=()=>{if(!sending)dialog.close();};
     $('floor-my').onclick=()=>{myOpen=!myOpen;showMine();};
-    for(const id of ['floor-date','floor-from','floor-to']) $(id).oninput=()=>{offerEnd='';receipt=null;attempt=null;refresh(true);};
+    for(const id of ['floor-date','floor-from']) $(id).oninput=()=>{offerEnd='';receipt=null;attempt=null;refresh(true);};
     $('floor-places').onclick=e=>{
       const b=e.target.closest('[data-table]');if(!b||sending)return;
       selected=b.dataset.table;receipt=null;attempt=null;note('');paint();
@@ -76,9 +76,8 @@
     $('floor-places').innerHTML=layout.map(p=>'<button type="button" class="floor-place floor-'+p.id+'" data-table="'+p.id+'"><strong>'+esc(p.label)+'</strong><small><i class="state-dot"></i>'+p.seats+'</small></button>').join('');
   }
   function paint(){
-    const st=slot();
     const closed=availability&&!availability.admin&&!availability.withinHours;
-    $('floor-zone').textContent=t('Время по Москве')+(st.from&&st.to&&st.to<st.from?' · '+t('На следующий день'):'')+(closed?' · '+t('Вне часов работы'):'');
+    $('floor-zone').textContent=t('Время по Москве')+(closed?' · '+t('Вне часов работы'):'');
     for(const place of layout){
       const b=dialog.querySelector('[data-table="'+place.id+'"]');if(!b)continue;
       const entry=availability?.tables[place.id];const status=closed?'closed':entry?(entry.busy?'busy':'free'):'unknown';
@@ -108,7 +107,6 @@
       if(data.slot){
         $('floor-date').value=data.slot.date;
         $('floor-from').value=data.slot.from;
-        $('floor-to').value=data.slot.to;
       }
       csrf=data.csrf;
       const changed=!availability||JSON.stringify(availability)!==JSON.stringify(data);
@@ -119,7 +117,7 @@
     }
   }
   function renderBooking(b){
-    return '<div class="floor-schedule"><b>'+esc(b.start_at)+' – '+esc(b.end_at.slice(0,10)===b.start_at.slice(0,10)?b.end_at.slice(11):b.end_at)+'</b>'+
+    return '<div class="floor-schedule"><b>'+esc(b.start_at)+'</b>'+
       [b.guest_name,b.email,b.note,b.guests?t('Гостей')+' '+b.guests:''].filter(Boolean).map(v=>'<span dir="auto">'+esc(v)+'</span>').join('')+
       '<button class="floor-text-button" data-edit-visit="'+esc(b.id)+'">'+msg('Редактировать')+'</button></div>';
   }
@@ -132,16 +130,16 @@
       if(!r.options.length){const text=document.createElement('p');text.textContent=t('На ближайшую неделю вариантов нет.');host.append(text);return;}
       for(const option of r.options){
         const button=document.createElement('button');button.type='button';button.className='floor-text-button';
-        button.textContent=option.label+' · '+option.start+' – '+(option.end.slice(0,10)===option.start.slice(0,10)?option.end.slice(11):option.end);
-        button.onclick=()=>{offerEnd='';selected=option.table;$('floor-date').value=option.start.slice(0,10);$('floor-from').value=option.start.slice(11);$('floor-to').value=option.end.slice(11);receipt=null;attempt=null;refresh(true);};
+        button.textContent=option.label+' · '+visitTime(option.start);
+        button.onclick=()=>{offerEnd='';selected=option.table;$('floor-date').value=option.start.slice(0,10);$('floor-from').value=option.start.slice(11);receipt=null;attempt=null;refresh(true);};
         host.append(button);
       }
     }catch{if(host.isConnected)host.textContent=t('Данные временно недоступны');}
   }
   function details(){
     const box=$('floor-details'),p=layout.find(x=>x.id===selected),state=availability?.tables[selected];
-    if(receipt){box.innerHTML='<div class="floor-detail-stack"><h3>'+msg('Бронь подтверждена')+'</h3><p>'+esc(receipt.place)+' · '+esc(receipt.date)+'</p><p class="floor-sub">'+esc(receipt.from)+' – '+esc(receipt.to)+(receipt.to<receipt.from?' · '+msg('На следующий день'):'')+' · '+msg('Гостей')+' '+esc(receipt.guests)+'</p><button type="button" id="floor-calendar" class="button gold">'+msg('Добавить в календарь')+'</button><button type="button" id="floor-again" class="button outline">'+msg('Выбрать другое место')+'</button></div>';
-      $('floor-calendar').onclick=()=>downloadVisit(receipt.id,receipt.place,receipt.date+' '+receipt.from,receipt.date+' '+receipt.to);
+    if(receipt){box.innerHTML='<div class="floor-detail-stack"><h3>'+msg('Бронь подтверждена')+'</h3><p>'+esc(receipt.place)+' · '+esc(visitTime(receipt.date+' '+receipt.from))+'</p><p class="floor-sub">'+msg('Гостей')+' '+esc(receipt.guests)+'</p><button type="button" id="floor-calendar" class="button gold">'+msg('Добавить в календарь')+'</button><button type="button" id="floor-again" class="button outline">'+msg('Выбрать другое место')+'</button></div>';
+      $('floor-calendar').onclick=()=>downloadVisit(receipt.id,receipt.place,receipt.date+' '+receipt.from);
       $('floor-again').onclick=()=>{receipt=null;selected='';paint();};return;
     }
     if(!p){box.innerHTML='<div class="floor-intro">'+icon('room')+'<h3>'+msg('Выберите место на схеме')+'</h3></div>'+(!availability?'<button class="floor-text-button" id="floor-retry">'+msg('Обновить')+'</button>':'');retry();return;}
@@ -153,8 +151,7 @@
       if(tooSmall)html+='<p>'+msg('Недостаточно мест')+'</p>';
       if(!availability.withinHours)html+='<p>'+msg('Вне часов работы')+'</p>';
       const s=slot();
-      const endsAt=Date.parse(s.date+'T'+s.to+':00+03:00')+(s.to<s.from?86400000:0);
-      const upcoming=endsAt>Date.now();
+      const upcoming=!isPast(s);
       const canWait=!availability.admin&&state.busy&&!tooSmall&&availability.withinHours&&upcoming;
       if(canWait)html+='<button class="button outline" type="button" id="wait-toggle">'+msg(state.waiting?'Убрать из листа ожидания':'Сообщить, если освободится')+'</button>';
       box.innerHTML=html+(availability.admin?(state.bookings||[]).map(renderBooking).join(''):'')+'<div id="floor-options" class="floor-detail-stack">'+msg('Загрузка')+'</div>';
@@ -165,6 +162,7 @@
           const result=await request(state.waiting?'leave-waitlist':'waitlist',state.waiting?{id:state.waiting}:{...s,table:p.id,guests:Number($('floor-party').value)},true);
           await refresh();
           note(result.available?'Столик освободился':state.waiting?'Сохранено':'Сообщим на вашу почту, когда столик освободится.');
+          window.dispatchEvent(new Event('floor-change'));
           if(myOpen)showMine();
         }catch(err){note(errorText[err.message]||'Попробуйте позже');}
         finally{if(b.isConnected)b.disabled=false;}
@@ -208,11 +206,9 @@
       if(dialog.open){await refresh();note(errorText[e.message]||'Попробуйте позже');}
     }finally{sending=false;controls.forEach(el=>el.disabled=false);if(form.isConnected)form.querySelector('button').disabled=false;}
   }
-  function downloadVisit(id,label,start,end){
+  function downloadVisit(id,label,start){
     const timestamp=value=>Date.parse(value.replace(' ','T')+':00+03:00');
     const begin=timestamp(start);
-    let finish=timestamp(end);
-    if(finish<begin)finish+=86400000;
     const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
     const escaped=value=>String(value).replace(/\\/g,'\\\\').replace(/\r\n|[\r\n]/g,'\\n').replace(/[,;]/g,'\\$&');
     const encoder=new TextEncoder();
@@ -225,7 +221,7 @@
       }
       return [...lines,current].join('\r\n');
     }
-    const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shishka//Reservations//RU','BEGIN:VEVENT','UID:'+id+'@shishka.shop','DTSTAMP:'+utc(Date.now()),'DTSTART:'+utc(begin),'DTEND:'+utc(finish),'SUMMARY:'+escaped(t('Шишка')+' · '+label),'LOCATION:'+escaped('Рязань, Краснорядская улица, 5'),'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+    const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shishka//Reservations//RU','BEGIN:VEVENT','UID:'+id+'@shishka.shop','DTSTAMP:'+utc(Date.now()),'DTSTART:'+utc(begin),'SUMMARY:'+escaped(t('Шишка')+' · '+label),'LOCATION:'+escaped('Рязань, Краснорядская улица, 5'),'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
     const url=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download='shishka-'+start.slice(0,10)+'.ics';
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -235,29 +231,40 @@
     if(/\/account\.(?:html|php)$/.test(location.pathname)){dialog.close();window.dispatchEvent(new CustomEvent('floor-edit',{detail:b}));}
     else{writeDraft(editKey,{id,date:b.start_at.slice(0,10)});location.assign('account.html#admin');}
   }
-  async function showMine(){
-    const box=$('floor-mine');box.hidden=!myOpen;if(!myOpen)return;
+  function visitTime(stamp){
+    const time=new Date(stamp.replace(' ','T')+':00+03:00');
+    return new Intl.DateTimeFormat(ui.prefs.lang,{day:'numeric',month:'long',weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(time);
+  }
+  async function showMine(external=null){
+    const box=external||$('floor-mine');
+    if(!external){box.hidden=!myOpen;if(!myOpen)return;}
+    const changed=async()=>{
+      if(dialog.open)await refresh();
+      if(!external&&dialog.open&&myOpen)await showMine();
+      window.dispatchEvent(new Event('floor-change'));
+    };
+    const report=()=>{if(external)window.alert(t('Попробуйте позже'));else note('Попробуйте позже');};
     box.innerHTML='<h3>'+msg('Мои бронирования')+'</h3><p class="floor-sub">'+msg('Загрузка')+'</p>';
     try{
-      const r=await request('my-visits');if(!myOpen||!box.isConnected)return;
-      box.innerHTML='<h3>'+msg('Мои бронирования')+'</h3>'+(r.bookings.length?r.bookings.map(b=>'<div class="floor-row" data-mine="'+esc(b.id)+'" tabindex="-1"><div><b>'+esc(b.label)+'</b><small>'+esc(b.start_at)+' – '+esc(b.end_at)+' · '+msg('Гостей')+' '+b.guests+'</small></div><div class="visit-actions"><button class="floor-text-button" data-calendar="'+esc(b.id)+'">'+msg('Добавить в календарь')+'</button>'+(Number(b.confirmed)?'<span>'+msg('Визит подтверждён')+'</span>':b.status==='booked'&&b.start_at>moscowNow().date+' '+moscowNow().time?'<button class="floor-text-button" data-confirm="'+esc(b.id)+'">'+msg('Подтверждаю визит')+'</button>':'')+(b.status==='booked'?'<button class="floor-text-button" data-cancel="'+esc(b.id)+'">'+msg('Отменить бронь')+'</button>':'')+'</div></div>').join(''):'<p class="floor-sub">'+msg('У вас пока нет броней')+'</p>');
+      const [r]=await Promise.all([request('my-visits'),loadLayout()]);if((!external&&!myOpen)||!box.isConnected)return;
+      box.innerHTML='<h3>'+msg('Мои бронирования')+'</h3>'+(r.bookings.length?r.bookings.map(b=>'<div class="floor-row" data-mine="'+esc(b.id)+'" tabindex="-1"><div><b>'+esc(b.label)+'</b><small>'+esc(visitTime(b.start_at))+' · '+msg('Гостей')+' '+b.guests+'</small></div><div class="visit-actions"><button class="floor-text-button" data-calendar="'+esc(b.id)+'">'+msg('Добавить в календарь')+'</button>'+(Number(b.confirmed)?'<span>'+msg('Визит подтверждён')+'</span>':b.status==='booked'&&b.start_at>moscowNow().date+' '+moscowNow().time?'<button class="floor-text-button" data-confirm="'+esc(b.id)+'">'+msg('Подтверждаю визит')+'</button>':'')+(b.status==='booked'?'<button class="floor-text-button" data-cancel="'+esc(b.id)+'">'+msg('Отменить бронь')+'</button>':'')+'</div></div>').join(''):'<p class="floor-sub">'+msg('У вас пока нет броней')+'</p>');
       if(r.waitlist?.length){
-        box.insertAdjacentHTML('beforeend','<h3>'+msg('Лист ожидания')+'</h3>'+r.waitlist.map(w=>'<div class="floor-row"><div><b>'+esc(layout.find(p=>p.id===w.place)?.label||w.place)+'</b><small>'+esc(w.start_at)+' – '+esc(w.start_at.slice(0,10)===w.end_at.slice(0,10)?w.end_at.slice(11):w.end_at)+'</small></div><button type="button" class="floor-text-button" data-leave="'+esc(w.id)+'">'+msg('Убрать из листа ожидания')+'</button></div>').join(''));
+        box.insertAdjacentHTML('beforeend','<h3>'+msg('Лист ожидания')+'</h3>'+r.waitlist.map(w=>'<div class="floor-row"><div><b>'+esc(layout.find(p=>p.id===w.place)?.label||w.place)+'</b><small>'+esc(visitTime(w.start_at))+'</small></div><button type="button" class="floor-text-button" data-leave="'+esc(w.id)+'">'+msg('Убрать из листа ожидания')+'</button></div>').join(''));
         for(const b of box.querySelectorAll('[data-leave]'))b.onclick=async()=>{
-          b.disabled=true;try{await request('leave-waitlist',{id:b.dataset.leave},true);await refresh();await showMine();}catch{b.disabled=false;note('Попробуйте позже');}
+          b.disabled=true;try{await request('leave-waitlist',{id:b.dataset.leave},true);await changed();}catch{b.disabled=false;report();}
         };
       }
-      if(mailVisit){const row=box.querySelector('[data-mine="'+CSS.escape(mailVisit)+'"]');if(row){const action=row.querySelector(mailAction==='cancel'?'[data-cancel]':'[data-confirm]');(action||row).focus();row.scrollIntoView({block:'nearest'});}mailVisit='';}
+      if(!external&&mailVisit){const row=box.querySelector('[data-mine="'+CSS.escape(mailVisit)+'"]');if(row){const action=row.querySelector(mailAction==='cancel'?'[data-cancel]':'[data-confirm]');(action||row).focus();row.scrollIntoView({block:'nearest'});}mailVisit='';}
       for(const button of box.querySelectorAll('[data-confirm]'))button.onclick=async()=>{
-        button.disabled=true;try{await request('confirm-visit',{id:button.dataset.confirm},true);await showMine();window.dispatchEvent(new Event('floor-change'));}catch{button.disabled=false;note('Попробуйте позже');}
+        button.disabled=true;try{await request('confirm-visit',{id:button.dataset.confirm},true);await changed();}catch{button.disabled=false;report();}
       };
       for(const button of box.querySelectorAll('[data-calendar]'))button.onclick=()=>{
         const visit=r.bookings.find(row=>row.id===button.dataset.calendar);
-        if(visit)downloadVisit(visit.id,visit.label,visit.start_at,visit.end_at);
+        if(visit)downloadVisit(visit.id,visit.label,visit.start_at);
       };
       for(const b of box.querySelectorAll('[data-cancel]')) b.onclick=()=>{
         if(!window.confirm(t('Подтвердить отмену?')))return;
-        b.disabled=true;request('cancel-visit',{id:b.dataset.cancel},true).then(async()=>{receipt=null;await refresh();await showMine();window.dispatchEvent(new Event('floor-change'));}).catch(()=>{b.disabled=false;note('Попробуйте позже');});
+        b.disabled=true;request('cancel-visit',{id:b.dataset.cancel},true).then(async()=>{receipt=null;await changed();}).catch(()=>{b.disabled=false;report();});
       };
     }catch{if(box.isConnected)box.textContent=t('Попробуйте позже');}
   }
@@ -277,7 +284,7 @@
     selected=opts.table||'';availability=null;receipt=null;attempt=null;myOpen=false;focusBack=document.activeElement;
     const s={...defaults(),...opts};createModal(s);dialog.showModal();dialog.scrollTop=0;paint();
     const mineBox=$('floor-mine');
-    refresh(false,!opts.date&&!opts.from&&!opts.to).then(()=>{if(opts.mine&&dialog.open&&mineBox.isConnected&&availability?.signedIn){myOpen=true;showMine();}});
+    refresh(false,!opts.date&&!opts.from).then(()=>{if(opts.mine&&dialog.open&&mineBox.isConnected&&availability?.signedIn){myOpen=true;showMine();}});
     refreshTimer=setInterval(()=>{if(!document.hidden&&!sending)refresh();},30000);
   }
   function resume(){const d=readDraft(draftKey);writeDraft(draftKey,null);open(d||{});}
@@ -290,7 +297,7 @@
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open&&!sending)refresh();});
   document.addEventListener('click',e=>{const b=e.target.closest('[data-open-floor]');if(!b)return;e.preventDefault();open(b.hasAttribute('data-floor-mine')?{mine:true}:b.dataset.floorDate?{date:b.dataset.floorDate}:{});});
-  window.ShishkaFloor={open,resume,hasDraft:()=>!!readDraft(draftKey),takeEdit:()=>{const e=readDraft(editKey);writeDraft(editKey,null);return e;}};
+  window.ShishkaFloor={open,resume,showVisits:(box,token)=>{csrf=token;return showMine(box);},hasDraft:()=>!!readDraft(draftKey),takeEdit:()=>{const e=readDraft(editKey);writeDraft(editKey,null);return e;}};
   function openBookingLink(){
     if(location.hash==='#booking'){open();return;}
     if(!location.hash.startsWith('#booking?'))return;
@@ -298,7 +305,7 @@
     const start=params.get('start'),end=params.get('end'),table=params.get('table'),guests=Number(params.get('guests'));
     if(!stamp.test(start)||!stamp.test(end)||end<=start||!/^\w{1,32}$/.test(table)||!Number.isInteger(guests)||guests<1||guests>6)return;
     if(dialog.open){clearInterval(refreshTimer);dialog.close();}
-    open({date:start.slice(0,10),from:start.slice(11),to:end.slice(11),table,guests,offerEnd:end});
+    open({date:start.slice(0,10),from:start.slice(11),table,guests,offerEnd:end});
   }
   if(!/\/account\.(?:html|php)$/.test(location.pathname)){
     ui.ready.then(openBookingLink);

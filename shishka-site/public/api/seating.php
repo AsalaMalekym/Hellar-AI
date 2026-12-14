@@ -26,7 +26,7 @@ function joinWaitlist($p,$user){
     });
 }
 function myWaitlist($user){
-    return query('SELECT id,place,start_at,end_at,guests FROM waitlist WHERE owner=? AND sent=0 AND end_at>? ORDER BY start_at',[$user['id'],venueNow()->format('Y-m-d H:i')])->fetchAll();
+    return query('SELECT id,place,start_at,guests FROM waitlist WHERE owner=? AND sent=0 AND end_at>? ORDER BY start_at',[$user['id'],venueNow()->format('Y-m-d H:i')])->fetchAll();
 }
 function dispatchWaitlist($place=null){
     $stamp=venueNow()->format('Y-m-d H:i');
@@ -47,8 +47,9 @@ function dispatchWaitlist($place=null){
             $w=one('SELECT w.*,u.login,u.lang FROM waitlist w JOIN users u ON u.id=w.owner WHERE w.id=? AND w.sent=0 AND w.retry_at<=? AND w.end_at>?',[$id,time(),$now]);
             if(!$w)return null;
             $from=max($w['start_at'],$now);
-            if(!duringHours($from,$w['end_at'])){query('UPDATE waitlist SET retry_at=? WHERE id=?',[time()+900,$id]);return null;}
-            foreach(occupiedPeriods($from,$w['end_at']) as $busy)if(bookingTableKey($busy['label'])===$w['place'])return null;
+            [, $holdUntil]=visitPeriod(['date'=>substr($from,0,10),'from'=>substr($from,11)]);
+            if(!duringHours($from,$holdUntil)){query('UPDATE waitlist SET retry_at=? WHERE id=?',[time()+900,$id]);return null;}
+            foreach(occupiedPeriods($from,$holdUntil) as $busy)if(bookingTableKey($busy['label'])===$w['place'])return null;
             query('UPDATE waitlist SET retry_at=? WHERE id=?',[time()+300,$id]);
             $w['offer_start']=$from;
             return $w;
@@ -57,7 +58,7 @@ function dispatchWaitlist($place=null){
         $from=$row['offer_start'];$end=$row['end_at'];$lang=$row['lang'];
         $link='https://shishka.shop/#booking?'.http_build_query(['table'=>$row['place'],'start'=>$from,'end'=>$end,'guests'=>$row['guests']],'','&',PHP_QUERY_RFC3986);
         $subject=venueText($lang,'Столик освободился').' · '.roomLayout()[$row['place']]['label'];
-        $body=$subject."\n".$from.' – '.$end.' ('.venueText($lang,'Время по Москве').")\n\n".venueText($lang,'Чтобы занять столик, подтвердите бронь на сайте.')."\n".$link;
+        $body=$subject."\n".$from.' ('.venueText($lang,'Время по Москве').")\n\n".venueText($lang,'Чтобы занять столик, подтвердите бронь на сайте.')."\n".$link;
         try{sendVenueMail($row['login'],$subject,$body);}
         catch(ApiException $e){++$errors;continue;}
         query('UPDATE waitlist SET sent=1 WHERE id=?',[$id]);++$sent;

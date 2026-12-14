@@ -34,8 +34,17 @@ jobs:
           export SHISHKA_PRIVATE_DIR="$(mktemp -d)"
           php -d zend.assertions=1 -d assert.exception=1 -d sendmail_path=/bin/true shishka-site/tests/visit-services.php
       - name: Prepare files and public deployment receipt
+        env:
+          SHISHKA_BOOKING_INBOX: ${{ secrets.SHISHKA_BOOKING_INBOX }}
         run: |
           cd shishka-site/public
+          php -r '
+            $to = trim(getenv("SHISHKA_BOOKING_INBOX"));
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) exit(1);
+            $guard = "<?php if (!defined(\"SHISHKA_API\")) { http_response_code(404); exit; } return ";
+            if (!file_put_contents("api/booking-inbox.php", $guard.var_export($to,true).";")) exit(1);
+          '
+          php -l api/booking-inbox.php
           jq -e '.service == "shishka-site" and .hosting == "reg.ru"' shishka-health.json > /dev/null
           jq --arg revision "$GITHUB_SHA" '. + {revision: $revision}' shishka-health.json > "$RUNNER_TEMP/shishka-health.json"
           cp "$RUNNER_TEMP/shishka-health.json" shishka-health.json

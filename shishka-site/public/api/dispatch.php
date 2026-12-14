@@ -6,7 +6,6 @@ header('Cache-Control: no-store');
 require __DIR__.'/core.php';
 require __DIR__.'/stock.php';
 require __DIR__.'/registration.php';
-require __DIR__.'/payments.php';
 require __DIR__.'/recovery.php';
 require __DIR__.'/visit-tools.php';
 require __DIR__.'/bookings.php';
@@ -23,7 +22,7 @@ try{
     if(($row['v']??'')!==$auth['digest']){
         updateStockAlerts();$result=dispatchReminders();
         $offered=dispatchWaitlist();
-        if($result['errors']||$offered['errors']){http_response_code(503);exit;}
+        if(deliverBookingMail()===false||$result['errors']||$offered['errors']){http_response_code(503);exit;}
         query("INSERT INTO venue_settings VALUES('last_tick',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",[$auth['digest']]);
     }
     http_response_code(204);

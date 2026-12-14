@@ -5,8 +5,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
-<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=visit2"><link rel="stylesheet" href="account.css?v=menu5"><link rel="stylesheet" href="floor.css?v=visits4">
-<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=seating1"></script><script src="floor.js?v=seating2" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=3"><script src="captcha.js?v=3" defer></script><script src="account.js?v=seating1" defer></script>
+<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=lounge1"><link rel="stylesheet" href="account.css?v=lounge1"><link rel="stylesheet" href="floor.css?v=lounge1">
+<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=lounge1"></script><script src="floor.js?v=lounge1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><script src="account.js?v=lounge1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -17,26 +17,21 @@
 <div class="page-heading"><div><p class="eyebrow" data-t>Кальян-бар · Рязань</p><h1 data-t>Личный кабинет</h1></div>
 <button type="button" id="user-button" class="profile-pill"><i data-ai="user"></i><span id="user-title" data-t>Гость</span><i data-ai="down"></i></button></div>
 <nav class="account-tabs" aria-label="Личный кабинет">
-<a href="#wallet" data-page="wallet"><i data-ai="wallet"></i><span data-t>Кошелёк</span></a>
+<a href="#visits" data-page="visits"><i data-ai="calendar"></i><span data-t>Мои бронирования</span></a>
 <a href="#settings" data-page="settings"><i data-ai="settings"></i><span data-t>Настройки</span></a>
-<a href="#booking" data-open-floor><i data-ai="calendar"></i><span data-t>План зала</span></a>
-<a href="#booking" id="my-visits" data-open-floor data-floor-mine hidden><i data-ai="calendar"></i><span data-t>Мои бронирования</span></a>
 <a href="#admin" data-page="admin" data-admin hidden><i data-ai="calendar"></i><span data-t>Бронирования</span></a>
 <a href="#stock" data-page="stock" data-admin hidden><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a>
 </nav>
 <p id="feedback" class="feedback" role="status" hidden></p>
 <section id="inventory-notices" class="box" hidden><h2 data-t>К закупке</h2><div id="inventory-notice-list"></div></section>
-<section id="panel-wallet">
-<div class="wallet-grid">
-<article class="balance-card"><div class="balance-content">
-<div class="balance-label"><i data-ai="wallet"></i><span data-t>Баланс</span></div>
-<a class="balance-link" id="balance-link" href="#operations" aria-label="История операций"><span class="balance-value" id="balance">—</span></a>
-<p class="balance-secondary" id="balance-note"></p>
-<button class="acc-btn primary" id="topup-button"><i data-ai="plus"></i><span data-t>Пополнить</span></button>
-</div></article>
-<article class="box methods"><div class="box-heading"><h2 data-t>Способ оплаты</h2><i data-ai="payment"></i></div><div id="methods-list"></div></article>
+<section id="panel-visits">
+<div class="visit-banner">
+  <p data-t>Рязань, Краснорядская улица, 5</p>
+  <h2 data-t>План зала</h2>
+  <button class="acc-btn primary" type="button" data-open-floor><i data-ai="calendar"></i><span data-t>Забронировать столик</span></button>
 </div>
-<article class="box history" id="operations" tabindex="-1"><div class="box-heading"><h2 data-t>История операций</h2><button id="refresh" class="icon-btn" aria-label="Обновить"><i data-ai="refresh"></i></button></div><div id="history" aria-live="polite"></div></article>
+<button class="acc-btn" id="visit-login" type="button"><i data-ai="user"></i><span data-t>Войти по почте</span></button>
+<section id="account-visits" aria-live="polite"></section>
 </section>
 <section id="panel-settings" hidden><div class="settings-grid"><article class="box"><div class="box-heading"><h2 data-t>Оформление</h2><i data-ai="sun"></i></div><p class="field-caption" data-t>Тема сайта</p><div class="theme-options">
 <button data-theme-pick="dark"><i data-ai="moon"></i><span data-t>Тёмная</span></button>
