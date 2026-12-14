@@ -1,5 +1,6 @@
 """Check the published guest pages and ordinary guest API contract without creating an account."""
 import json
+import re
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -20,6 +21,14 @@ def main():
         marker=b'id="panel-visits"' if path.startswith("account") else b'id="menu-search"'
         assert status==200 and marker in body and b'id="site-entry"' not in body,path
         assert b'traffic.js?v=stats1' in body and b'id="entry-check"' not in body,path
+        counter=re.search(rb'<meta name="shishka-traffic" [^>]+data-counter="([0-9]{0,12})"',body)
+        assert counter is not None and b'src="https://mc.yandex.ru/' not in body,path
+        if path.startswith("account"):
+            assert not counter[1] and b'id="metrics-settings"' not in body,path
+        else:
+            assert b'id="metrics-settings"' in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
+            if not path:
+                print("Published guest menu counter:",counter[1].decode() or "disabled by administrator")
         assert "frame-ancestors 'none'" in headers.get("Content-Security-Policy","")
     assert read("captcha.js?v=3")[0]==200
     status,body,_=read("api/index.php?action=state")

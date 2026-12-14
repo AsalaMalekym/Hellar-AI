@@ -17,7 +17,8 @@ function trafficSchema() {
     $ready=true;
 }
 function trafficCounter() {
-    $id=one("SELECT v FROM venue_settings WHERE k='metrika'")['v']??'';
+    // An explicit empty setting disables the site default without changing the release.
+    $id=one("SELECT v FROM venue_settings WHERE k='metrika'")['v']??'115090356';
     return preg_match('/^[1-9][0-9]{0,11}$/D',$id)?$id:'';
 }
 function trafficSetCounter($p) {

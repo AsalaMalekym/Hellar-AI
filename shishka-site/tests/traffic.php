@@ -32,6 +32,7 @@ require_once __DIR__.'/../public/api/traffic.php';
     trafficEvent(['event'=>'page'],null);
     unset($_SERVER['HTTP_DNT']);
     assert(trafficReport('1')['totals']['visits']===1);
+    assert(trafficCounter()==='115090356');
     trafficSetCounter(['counter'=>'12345678']);
     assert(trafficCounter()==='12345678');
     try{trafficSetCounter(['counter'=>'1example']);throw new Exception('invalid counter accepted');}
