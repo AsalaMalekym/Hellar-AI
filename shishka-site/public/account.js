@@ -237,7 +237,6 @@
     openSheet(b?'Редактировать':'Добавить бронь','<form>'+field('Дата','date','type="date" required value="'+esc(b?b.start_at.slice(0,10):$('book-date').value)+'"')+field('Столик','label','required list="floor-table-names" maxlength="32" placeholder="'+msg('Название или номер')+'" value="'+esc(b?.label||'')+'"')+
       field('Время прихода','from','type="time" required value="'+esc(b?b.start_at.slice(11):'18:00')+'"')+
       '<datalist id="floor-table-names"></datalist>'+field('Гостей','guests','type="number" min="1" step="1" value="'+esc(b?.guests||'')+'"')+field('Гость или комментарий','note','maxlength="120" value="'+esc(b?.note||'')+'"')+submit('Сохранить')+'</form>'+(b?'<button id="delete-book" class="subbtn">'+msg('Удалить бронь')+'</button>':''));
-    const f=content.querySelector('form');
     const suggestions=content.querySelector('datalist');
     if(!tableNames)tableNames=fetch('room.json').then(r=>r.json()).catch(e=>{tableNames=null;throw e;});
     tableNames.then(rows=>{for(const row of rows)suggestions.append(new Option(row.label,row.label));}).catch(()=>{});
@@ -292,12 +291,17 @@
   $('booking-list').onclick=e=>{const status=e.target.closest('[data-status]');
     if(status){if(!window.confirm(t(statusText[status.dataset.status])+'?'))return;guarded(status,async()=>{await api('visit-status',{id:status.dataset.visit,status:status.dataset.status});await loadBookings();})(e);return;}
     const b=e.target.closest('[data-edit]');if(b)bookForm(bookings.find(x=>x.id===b.dataset.edit));};
+  function resumeBooking(){
+    if(window.ShishkaFloor.hasDraft()&&!user)auth();
+    else window.ShishkaFloor.resume();
+  }
   window.addEventListener('hashchange',()=>{
     const token=new URLSearchParams(location.hash.slice(1)).get('reset');
     if(token){history.replaceState(null,'',location.pathname+location.search);newPassword(token);return;}
     const mail=/^#visits-(confirm|cancel)-([a-f0-9]{32})$/.exec(location.hash);
     if(mail){visitFromMail=mail;if(user)openMailVisit();else auth();return;}
     notice('');setPage(location.hash.slice(1));
+    if(location.hash==='#booking'&&connected)resumeBooking();
   });
   window.addEventListener('shishka-rates',render);
   window.addEventListener('pageshow',e=>{if(e.persisted)syncState().catch(showError);});
@@ -313,7 +317,7 @@
     else if(visitFromMail){if(user)openMailVisit();else auth();}
     else if(invite) profile();
     else if(location.hash==='#booking'){
-      if(window.ShishkaFloor.hasDraft()&&!user)auth();else window.ShishkaFloor.resume();
+      resumeBooking();
     }else if(location.hash==='#admin'&&Number(user?.admin)===1){
       const edit=window.ShishkaFloor.takeEdit();
       if(edit){$('book-date').value=edit.date;await loadBookings();const row=bookings.find(b=>b.id===edit.id);if(row)bookForm(row);}
