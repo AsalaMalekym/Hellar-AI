@@ -28,8 +28,9 @@ def main():
         assert status==403 and json.loads(body)["error"]=="entry",action
     from pathlib import Path
     root=Path(__file__).parent / "public"
-    for path in ("catalog.js","menu.js","stock.js","account.js","floor.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
-        status,body,_=read(path+("?v=menu5" if path in ("catalog.js","stock.js") else "?v=lounge1"))
+    for path in ("catalog.js","menu.js","visit-languages.js","stock.js","account.js","floor.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
+        version="cards1" if path in ("menu.js","style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
+        status,body,_=read(path+"?v="+version)
         assert status==200 and body==(root/path).read_bytes(),path
     from concurrent.futures import ThreadPoolExecutor
     def photo(path):

@@ -70,6 +70,22 @@ def check_browser(site, mailbox):
         assert len(driver.find_elements(By.CSS_SELECTOR, "#tariffs .tariff"))==5
         assert [re.sub(r"\D","",x.text) for x in driver.find_elements(By.CSS_SELECTOR,".tariff bdi")]==["1000","1200","1600","1800","2000"]
         assert shown(".hero-hours").text == "Ежедневно · 11:00–23:00"
+        for selector in (".tariff", ".tile"):
+            card=shown(selector)
+            name=card.find_element(By.CSS_SELECTOR,".card-name").text
+            price=card.find_element(By.CSS_SELECTOR,"bdi").text
+            driver.execute_script("arguments[0].click()",card)
+            assert shown("#product-name").text==name
+            assert shown("#product .price").text==price
+            assert shown("#product [data-open-floor]").is_enabled()
+            assert len(driver.find_elements(By.CSS_SELECTOR,"#product .rec"))==3
+            other=shown("#product .rec")
+            expected=other.find_element(By.CSS_SELECTOR,".card-name").text
+            driver.execute_script("arguments[0].click()",other)
+            assert shown("#product-name").text==expected
+            assert driver.execute_script("const p=document.querySelector('#product');return p.scrollWidth <= p.clientWidth")
+            driver.execute_script("document.querySelector('#product [data-close]').click()")
+        assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
         # This temporary cache belongs only to the loopback test site.
         sample=PUBLIC/"api"/"stock-cache"/"snapshot.php"
         fixture={"updatedAt":int(time.time()),"warehouses":[{"warehouse":"ул. Краснорядская ,д. 5","items":[

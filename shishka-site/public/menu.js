@@ -30,6 +30,7 @@
     route: '<path d="m21 3-6.7 18-3-8.3L3 9.7z"/>',
     pin: '<path d="M19.5 10.1c0 5.3-7.5 11.1-7.5 11.1S4.5 15.4 4.5 10.1a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.4"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4.5M16.5 3v4.5M4 10.5h16"/>',
     map: '<path d="m2 6 6.5-3 7 3L22 3v15l-6.5 3-7-3L2 21zM8.5 3v15m7-12v15"/>'
   };
@@ -57,6 +58,7 @@
   const productDialog = document.querySelector('#product');
   const routeDialog = document.querySelector('#route');
   const menu = document.querySelector('#items');
+  const teaTitle = document.querySelector('#tea-title');
   const filters = document.querySelector('#filters');
   const more = document.querySelector('#more');
   const productContent = document.querySelector('#product-content');
@@ -111,21 +113,25 @@
     if (item.price == null) return '';
     return typeof item.price === 'number' ? ui.money(item.price) : t('от')+' '+ui.money(Number(item.price.match(/\d+/)[0]));
   }
-  function productButton(item, small) {
-    const button = element('button', '', small ? 'rec' : 'tile');
+  function productButton(item, small=false) {
+    const kind = small ? 'rec' : item.family==='hookah' ? 'tariff' : 'tile';
+    const button = element('button', '', 'menu-card '+kind);
+    const price = priceText(item);
     button.type = 'button';
-    button.setAttribute('aria-label', t('Открыть: ') + t(item.name));
-    button.title = t(item.name);
-    button.append(productImage(item, !small));
-    if (small) {
-      button.append(element('span', t(item.name)));
-    } else {
-      const plus = element('span', '+', 'tile-open');
-      plus.setAttribute('aria-hidden', 'true');
-      const caption=element('span','','tile-meta');
-      caption.append(element('span',t(item.name),'tile-name'),element('bdi',priceText(item)));
-      button.append(caption,plus);
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-label', t('Открыть: ') + [t(item.name),price].filter(Boolean).join(', '));
+    const portrait = element('picture','','card-photo');
+    portrait.append(productImage(item, !small));
+    const name = element('span', t(item.name), 'card-name');
+    const foot = element('span', '', 'card-foot');
+    if (price) foot.append(element('bdi',price));
+    if (!small) {
+      const arrow = element('i');
+      arrow.dataset.icon = 'arrow';
+      foot.append(arrow);
+      addIcons(foot);
     }
+    button.append(portrait,name,foot);
     button.addEventListener('click', () => showProduct(item));
     return button;
   }
@@ -162,7 +168,8 @@
     icon.dataset.icon = 'calendar';
     book.append(icon, t('Забронировать столик'));
     booking.append(book);
-    productContent.replaceChildren(lead, related, booking);
+    info.append(booking);
+    productContent.replaceChildren(lead, related);
     addIcons(booking);
     openDialog(productDialog);
     if (wasOpen) heading.focus({preventScroll:true});
@@ -220,10 +227,12 @@
       img.loading='lazy';
       img.decoding='async';
       img.width=360;img.height=360;
-      img.addEventListener('error',()=>{img.hidden=true;});
+      const portrait=element('div','','brand-portrait');
+      portrait.append(img);
+      img.addEventListener('error',()=>{portrait.remove();});
       img.src='media/brands/'+brand.id+'.webp?v=1';
       const name=element('bdi',brand.name);
-      li.append(img,name);
+      li.append(portrait,name);
       if(brand.id==='nash')li.append(element('small',t('Марку уточните у мастера.')));
       brandList.append(li);
     }
@@ -259,7 +268,7 @@
     const lookingAtBrands=group===tobacco;
     brandPanel.hidden=!lookingAtBrands;
     menuTip.hidden=lookingAtBrands;
-    amounts.hidden=menu.hidden=more.hidden=lookingAtBrands;
+    amounts.hidden=teaTitle.hidden=menu.hidden=more.hidden=lookingAtBrands;
     searchLabel.textContent=t(lookingAtBrands?'Поиск по марке':'Поиск в меню');
     search.placeholder=searchLabel.textContent;
     search.parentElement.hidden=lookingAtBrands&&!confirmed;
@@ -275,21 +284,16 @@
     amounts.hidden=!offers.length;
     amounts.replaceChildren();
     if(offers.length){
+      const head=element('div','','tariff-heading');
+      head.append(element('h3',t('Кальяны'),'menu-title'));
+      if(offers.some(item=>item.id.startsWith('weekday')))head.append(element('p',t('Бизнес')+' · '+t('По будням с 12:00 до 16:00.'),'tariff-hours'));
       const rows=element('div','','tariff-list');
-      rows.append(element('h3',t('Кальяны')));
-      if(offers.some(item=>item.id.startsWith('weekday')))rows.append(element('p',t('Бизнес')+' · '+t('По будням с 12:00 до 16:00.'),'tariff-hours'));
-      for(const offer of offers){
-        const row=element('button','','tariff');
-        row.type='button';
-        row.append(element('span',t(offer.name)),element('bdi',priceText(offer)));
-        row.addEventListener('click',()=>showProduct(offer));
-        rows.append(row);
-      }
-      amounts.append(productImage(offers.length===1?offers[0]:products.find(p=>p.id==='classic-hookah')),rows);
+      rows.append(...offers.map(item=>productButton(item)));
+      amounts.append(head,rows);
     }
     const visible=teas.slice(0,shown);
-    menu.hidden=!visible.length;
-    menu.replaceChildren(...visible.map(item=>productButton(item,false)));
+    teaTitle.hidden=menu.hidden=!visible.length;
+    menu.replaceChildren(...visible.map(item=>productButton(item)));
     more.hidden=visible.length>=teas.length;
     more.textContent=t('Показать ещё')+' ('+Math.min(pageSize,teas.length-visible.length)+')';
     status.textContent=t('Показано')+' '+(visible.length+offers.length)+' '+t('из')+' '+filtered.length;

@@ -15,12 +15,12 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
   <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="style.css?v=lounge1">
+  <link rel="stylesheet" href="style.css?v=cards1">
   <link rel="stylesheet" href="floor.css?v=lounge1">
-  <script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=lounge1"></script>
+  <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=lounge1"></script>
   <script src="catalog.js?v=menu5" defer></script>
   <script src="floor.js?v=lounge1" defer></script>
-  <script src="menu.js?v=lounge1" defer></script>
+  <script src="menu.js?v=cards1" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#menu">Перейти к меню</a>
@@ -62,6 +62,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
       </section>
       <div id="menu-empty" hidden><p>Ничего не найдено</p><button type="button" class="textlink" id="menu-reset">Сбросить фильтры</button></div>
       <div id="tariffs" hidden></div>
+      <h3 class="menu-title" id="tea-title" hidden>Чайная карта</h3>
       <div id="items" class="items"></div>
       <button class="button more" id="more" type="button" hidden>Показать ещё</button>
       <noscript><p>Чтобы открыть фото и описания меню, включите JavaScript. Уточнить меню можно по телефону <a href="tel:+74912520373">+7 (4912) 52-03-73</a>.</p></noscript>
