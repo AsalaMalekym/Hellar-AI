@@ -1,0 +1,29 @@
+name: Shishka site health
+on:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/shishka-uptime.yml'
+      - 'shishka-site/monitor.py'
+  workflow_run:
+    workflows: ['Publish Shishka to REG.RU']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: shishka-site-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public menu, account, booking availability and catalogue freshness
+        run: python3 shishka-site/monitor.py
