@@ -26,7 +26,6 @@
     else if(params)url+='&'+new URLSearchParams(params);
     const res=await fetch(url,opts);
     const json=await res.json().catch(()=>{throw Error('offline');});
-    if(json.error==='entry'){location.reload();throw Error('entry');}
     if(!res.ok||json.error)throw Error(json.error||'offline');
     return json;
   }
@@ -200,6 +199,7 @@
     const controls=dialog.querySelectorAll('.floor-time input,.floor-time select');controls.forEach(el=>el.disabled=true);
     try{
       const saved=await request(admin?'book':'reserve',payload,true);
+      if(!admin&&saved.created)window.dispatchEvent(new Event('guest-booked'));
       receipt={...s,id:saved.id,place:p.label,guests:count};attempt=null;window.dispatchEvent(new Event('floor-change'));
       await refresh();if(dialog.open){details();if(myOpen)showMine();}
     }catch(e){
@@ -283,6 +283,7 @@
     mailVisit=opts.highlight||'';mailAction=opts.intent||'';reminder=false;
     selected=opts.table||'';availability=null;receipt=null;attempt=null;myOpen=false;focusBack=document.activeElement;
     const s={...defaults(),...opts};createModal(s);dialog.showModal();dialog.scrollTop=0;paint();
+    if(!opts.mine)window.dispatchEvent(new Event('guest-hall'));
     const mineBox=$('floor-mine');
     refresh(false,!opts.date&&!opts.from).then(()=>{if(opts.mine&&dialog.open&&mineBox.isConnected&&availability?.signedIn){myOpen=true;showMine();}});
     refreshTimer=setInterval(()=>{if(!document.hidden&&!sending)refresh();},30000);

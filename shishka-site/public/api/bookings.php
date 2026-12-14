@@ -124,7 +124,14 @@ function saveBooking($p,$visitor=null) {
         if(!$stored)queueBookingMail($bookingId,'Новая бронь');
         elseif($stored['start_at']!==$start || $stored['label']!==$label || $stored['guests']!=$count)
             queueBookingMail($bookingId,'Бронь изменена');
-        return ['ok'=>true,'id'=>$bookingId];
+        $isNew=(bool)$visitor && !$stored && empty($visitor['admin']);
+        if($isNew){
+            try{
+                require_once __DIR__.'/traffic.php';
+                trafficRecord('booking');
+            }catch(Throwable $e){ /* Never fail a reservation because of analytics. */ }
+        }
+        return ['ok'=>true,'id'=>$bookingId,'created'=>$isNew];
     });
 }
 function myVisits($user) {

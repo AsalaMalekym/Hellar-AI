@@ -2,13 +2,9 @@
 declare(strict_types=1);
 if (!defined('SHISHKA_API')) { http_response_code(404); exit; }
 
-function enteredSite() {
-    return (int)($_SESSION['enteredUntil']??0)>time();
-}
 function captchaPurpose($p) {
     $purpose=value($p,'purpose',20);
-    if(!in_array($purpose,['entry','request-code','login','request-reset'],true))reject('invalid');
-    if($purpose!=='entry' && !enteredSite())reject('entry',403);
+    if(!in_array($purpose,['request-code','login','request-reset'],true))reject('invalid');
     return $purpose;
 }
 function issueCaptcha($p) {
@@ -38,10 +34,6 @@ function verifyCaptcha($action,$p){
 function confirmCaptcha($p){
     $purpose=captchaPurpose($p);
     verifyCaptcha($purpose,$p);
-    if($purpose==='entry'){
-        $_SESSION['enteredUntil']=time()+86400;
-        return ['entered'=>true];
-    }
     $now=time();$ttl=300;
     $passes=array_filter($_SESSION['captchaPasses']??[],static function($v)use($now){return $v['expires']>$now;});
     $passes=array_slice($passes,-7,null,true);

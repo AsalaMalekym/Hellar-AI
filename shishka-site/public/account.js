@@ -3,6 +3,7 @@
   const ui=window.Shishka; await ui.ready;
   const t=ui.t, $=id=>document.getElementById(id), sheet=$('sheet'), content=$('sheet-content');
   const icons={
+    chart:'<path d="M3 3v18h18M8 16v-5m5 5V6m5 10V9"/>',
     vk: '<path fill="currentColor" stroke="none" d="M2 5h3.8c.3 4.7 2.4 7.8 4.1 8.2V5h3.6v4.8c1.8-.2 3.6-2.5 4.3-4.8h3.6c-.6 2.8-2.5 5.3-4.6 6.8 2.1 1.1 4.4 3.3 5.2 6.2h-4c-.9-2.3-2.5-4-4.5-4.3V18h-.5C6.5 18 2.7 13.7 2 5Z"/>',
     tg: '<path fill="currentColor" stroke="none" d="m2.3 10.4 17.9-7c1.2-.4 1.9.2 1.5 1.9L18.6 20c-.2 1.1-.8 1.4-1.7.8l-5.1-3.8-2.4 2.3c-.3.3-.5.5-.9.5l.4-5.2 9.4-8.5c.4-.4 0-.5-.5-.2L6.2 13.3 2 12c-1.2-.3-1.2-1.1.3-1.6Z"/>',
     phone: '<path d="m5.2 3.1 2.7-.1 1.6 4-1.7 1.8a13 13 0 0 0 7.4 7.4l1.8-1.8 4 1.7-.1 2.6a2.4 2.4 0 0 1-2.6 2.3C10.3 20.2 3.8 13.7 3 5.7a2.4 2.4 0 0 1 2.2-2.6Z"/>',
@@ -40,12 +41,12 @@
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}
     const res=await fetch('api/index.php?action='+action+query,options);
     const json=await res.json().catch(()=>{throw Error('offline');});
-    if(json.error==='entry'){location.reload();throw Error('entry');}
     const stockAction=action==='stock'||action==='stock-minimum';
-    if(retry && (json.error==='csrf'||(json.error==='login'&&user)||(json.error==='denied'&&stockAction&&user)) && action!=='state') {
+    const restricted=stockAction||action==='analytics'||action==='metrika';
+    if(retry && (json.error==='csrf'||(json.error==='login'&&user)||(json.error==='denied'&&restricted&&user)) && action!=='state') {
       const former=user?.id||null,formerAdmin=Number(user?.admin)||0;
       const state=await api('state',undefined,'',false);
-      user=state.user;csrf=state.csrf;connected=true;
+      user=state.user;csrf=state.csrf;window.trafficSession?.(csrf,user);connected=true;
       if((user?.id||null)!==former){render();throw Error('login');}
       if(formerAdmin!==(Number(user?.admin)||0))render();
       if(json.error==='csrf')return api(action,data,query,false);
@@ -64,12 +65,19 @@
     document.title=t('Личный кабинет')+' · '+t('Шишка');
   }
   const inventory=window.createShishkaStock({api,ui});
+  const analytics=window.createTrafficReport?.({api,ui});
   function setPage(want){
     const admin=Number(user?.admin)===1;
-    page=want==='settings'||(admin&&['admin','stock'].includes(want))?want:'visits';
+    page=want==='settings'||(admin&&['admin','stock','analytics'].includes(want))?want:'visits';
     for(const el of document.querySelectorAll('[data-page]')){el.hidden=el.hasAttribute('data-admin')&&!admin;if(el.dataset.page===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');}
-    for(const s of ['visits','settings','admin','stock']) $('panel-'+s).hidden=s!==page;
+    for(const s of ['visits','settings','admin','stock','analytics']) $('panel-'+s).hidden=s!==page;
+    const currentTab=document.querySelector('[data-page][aria-current=page]');
+    if(currentTab){
+      const nav=currentTab.parentElement;
+      if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=currentTab.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-currentTab.offsetWidth)/2;
+    }
     inventory.show(admin?user.id:null,page==='stock');
+    analytics?.show(admin && page==='analytics');
     if(page==='visits' && user)loadVisits();
     if(page==='admin') loadBookings().catch(showError);
   }
@@ -91,6 +99,7 @@
     const owner=Number(user?.admin)===1?user.id:null;
     if(owner!==alertOwner){alertOwner=owner;++alertRequest;$('inventory-notices').hidden=true;$('inventory-notice-list').replaceChildren();if(owner)loadAlerts();}
     displayStatic();
+    if(connected)window.trafficSession?.(csrf,user);
     $('user-title').textContent=user?user.name:t('Гость');
     $('visit-login').hidden=!!user;
     $('account-visits').replaceChildren();

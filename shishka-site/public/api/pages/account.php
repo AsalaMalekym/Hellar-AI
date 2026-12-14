@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
 <link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=lounge1"><link rel="stylesheet" href="account.css?v=lounge1"><link rel="stylesheet" href="floor.css?v=lounge1">
-<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=lounge1"></script><script src="floor.js?v=lounge1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><script src="account.js?v=lounge1" defer></script>
+<script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=lounge1"></script><meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
+<script src="traffic.js?v=stats1" defer></script>
+<script src="floor.js?v=stats1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><link rel="stylesheet" href="analysis-panel.css?v=stats1"><script src="analysis-panel.js?v=stats1" defer></script><script src="account.js?v=stats1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -21,6 +23,7 @@
 <a href="#settings" data-page="settings"><i data-ai="settings"></i><span data-t>Настройки</span></a>
 <a href="#admin" data-page="admin" data-admin hidden><i data-ai="calendar"></i><span data-t>Бронирования</span></a>
 <a href="#stock" data-page="stock" data-admin hidden><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a>
+<a href="#analytics" data-page="analytics" data-admin hidden><i data-ai="chart"></i><span data-t>Аналитика</span></a>
 </nav>
 <p id="feedback" class="feedback" role="status" hidden></p>
 <section id="inventory-notices" class="box" hidden><h2 data-t>К закупке</h2><div id="inventory-notice-list"></div></section>
@@ -44,6 +47,7 @@
 <p class="subtle" id="rate-note"></p></article></div></section>
 <section id="panel-admin" hidden><article class="box"><div class="box-heading"><h2 data-t>Бронирования столиков</h2><button class="acc-btn primary" id="add-book"><i data-ai="plus"></i><span data-t>Добавить бронь</span></button></div>
 <div class="date-band"><button type="button" class="acc-btn" id="shift-today" data-t>Сегодня</button><button type="button" class="acc-btn primary" id="walk-in" data-t>Гости с улицы</button><button type="button" class="acc-btn" id="edit-hours" data-t>Часы работы</button><a class="acc-btn" href="#stock"><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a><button type="button" class="acc-btn" id="admin-floor"><i data-ai="calendar"></i><span data-t>План зала</span></button><label><span data-t>Дата</span><input type="date" id="book-date" required></label><span class="subtle" data-t>Дата и время по Москве</span></div><div id="booking-list" aria-live="polite"></div></article></section>
+<section id="panel-analytics" aria-label="Аналитика сайта" hidden></section>
 <section id="panel-stock" hidden>
 <article class="box stock-box">
   <div class="box-heading">

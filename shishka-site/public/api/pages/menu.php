@@ -19,8 +19,11 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <link rel="stylesheet" href="floor.css?v=lounge1">
   <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=lounge1"></script>
   <script src="catalog.js?v=menu5" defer></script>
-  <script src="floor.js?v=lounge1" defer></script>
+  <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
+<script src="traffic.js?v=stats1" defer></script>
+<script src="floor.js?v=stats1" defer></script>
   <script src="menu.js?v=cards1" defer></script>
+  <link rel="stylesheet" href="metrics-choice.css?v=stats1">
 </head>
 <body id="top">
   <a class="skip" href="#menu">Перейти к меню</a>
@@ -80,6 +83,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
     </section>
   </main>
   <footer><div class="frame foot"><a class="brand" href="#top"><img src="media/shishka-mark.webp" alt="" width="34" height="34"><span>Шишка</span></a><span>Кальянная в Рязани</span><div><a href="https://vk.ru/shishkaryazan" target="_blank" rel="noopener">ВКонтакте</a><a href="https://telegram.me/shishkaryazan" target="_blank" rel="noopener">Telegram</a></div></div></footer>
+  <button type="button" class="privacy-settings" id="metrics-settings" hidden>Настройки аналитики</button>
   <dialog id="product" aria-labelledby="product-name"><div class="modalbody"><button class="close" type="button" data-close aria-label="Закрыть карточку"><i data-icon="close"></i></button><div id="product-content"></div></div></dialog>
   <dialog id="route" aria-labelledby="route-title"><div class="modalbody routebody"><button type="button" class="close" data-close aria-label="Закрыть выбор карт"><i data-icon="close"></i></button><p class="eyebrow">Маршрут до «Шишки»</p><h2 id="route-title">Как доехать</h2><p>Рязань, Краснорядская улица, 5</p><p class="choose">Выберите приложение карт</p>
     <a class="route-option" href="https://yandex.ru/maps/?mode=routes&amp;rtext=~54.628363%2C39.736767&amp;ruri=~ymapsbm1%3A%2F%2Forg%3Foid%3D66031292933" target="_blank" rel="noopener"><img src="media/yandex-maps.png" alt="">Яндекс Карты</a>

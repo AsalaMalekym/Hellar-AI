@@ -45,9 +45,7 @@ def check_browser(site, mailbox):
 
         deep_link=site+"/account.html?from=guest#settings"
         driver.get(deep_link)
-        shown("#site-entry")
-        assert not driver.find_elements(By.ID,"panel-visits")
-        click("#entry-check button")
+        assert not driver.find_elements(By.CSS_SELECTOR,"#site-entry,#entry-check")
         shown("#panel-settings")
         assert driver.current_url==deep_link
         missing=driver.execute_async_script("""
@@ -55,7 +53,7 @@ def check_browser(site, mailbox):
             (async()=>{
               const state=await (await fetch('/api/index.php?action=state')).json();
               const rejected=[];
-              for(const action of ['login','request-code']){
+              for(const action of ['login','request-code','request-reset']){
                 const response=await fetch('/api/index.php?action='+action,{method:'POST',
                   headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:'{}'});
                 rejected.push([response.status,(await response.json()).error]);
@@ -63,7 +61,7 @@ def check_browser(site, mailbox):
               done(rejected);
             })().catch(()=>done([]));
         """)
-        assert missing==[[422,"captcha"],[422,"captcha"]]
+        assert missing==[[422,"captcha"]]*3
         driver.get(site+"/#menu")
         shown("#menu-search")
         shown("#tariffs .tariff")
@@ -190,6 +188,12 @@ def check_browser(site, mailbox):
         wait.until(conditions.text_to_be_present_in_element((By.ID,"wait-toggle"),"Убрать"))
         with sqlite3.connect(database) as db:
             db.execute("UPDATE users SET admin=1 WHERE login='guest@example.invalid'")
+        driver.get(site+"/account.html#analytics")
+        shown('[data-page="analytics"]')
+        shown(".report-kpi")
+        click(".report-filters button:last-child")
+        wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".report-bar"))==30)
+        assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
         driver.get(site+"/account.html#admin")
         click("#walk-in")
         shown("#walk-limit")
@@ -239,10 +243,12 @@ def check_browser(site, mailbox):
         assert not driver.find_elements(By.ID,"floor-to")
         driver.delete_all_cookies()
         driver.get(site+"/index.php")
-        shown("#site-entry")
+        shown("#menu-search")
         driver.get(site+"/account.php")
-        shown("#site-entry")
-        print("Verified mobile guest entry, deep link, registration email and password sign-in with three independent checks.")
+        shown("#panel-visits")
+        assert not driver.find_elements(By.CSS_SELECTOR,"#site-entry,#entry-check")
+        assert not driver.find_element(By.CSS_SELECTOR,'[data-page="analytics"]').is_displayed()
+        print("Verified mobile guest entry, deep link, registration email and password sign-in with independent checks and admin reporting.")
     finally:
         driver.quit()
 
@@ -280,7 +286,7 @@ def main():
             try:
                 for _ in range(70):
                     try:
-                        with urlopen(site+"/api/index.php?action=entry-state",timeout=1) as ready:
+                        with urlopen(site+"/api/index.php?action=state",timeout=1) as ready:
                             if ready.status==200: break
                     except OSError: time.sleep(.1)
                 check_browser(site,mailbox)

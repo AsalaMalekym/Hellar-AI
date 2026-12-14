@@ -8,6 +8,7 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 require __DIR__.'/core.php';
 require __DIR__.'/captcha.php';
+require_once __DIR__.'/traffic.php';
 require __DIR__.'/registration.php';
 require __DIR__.'/recovery.php';
 require __DIR__.'/bookings.php';
@@ -28,10 +29,8 @@ try {
         if (!hash_equals($_SESSION['csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))) reject('csrf',403);
         $p=json_decode($raw,true); if (!is_array($p)) reject('invalid');
     } elseif ($method!=='GET') reject('invalid',405);
-    if ($method==='GET' && $action==='entry-state') result(['entered'=>enteredSite(),'csrf'=>$_SESSION['csrf']]);
     if ($method==='POST' && $action==='captcha') result(issueCaptcha($p));
     if ($method==='POST' && $action==='captcha-confirm') result(confirmCaptcha($p));
-    if (!enteredSite()) reject('entry',403);
     if ($method==='GET' && $action==='assortment') {
         session_write_close();
         require_once __DIR__.'/stock.php';
@@ -39,6 +38,13 @@ try {
     }
     if ($method==='GET' && $action==='rates') result(rates());
     $u=currentUser(false);
+    if($method==='POST' && $action==='traffic')result(trafficEvent($p,$u));
+    if(in_array($action,['analytics','metrika'],true)){
+        if(!$u || !(int)$u['admin'])reject('denied',403);
+        if($action==='analytics' && $method==='GET')result(trafficReport($_GET['days']??'7'));
+        if($action==='metrika' && $method==='POST')result(trafficSetCounter($p));
+        reject('invalid',405);
+    }
     if ($method==='GET' && $action==='state') result(['user'=>$u,'csrf'=>$_SESSION['csrf']]);
     if ($method==='POST' && in_array($action,['login','request-code','request-reset'],true))consumeCaptchaPass($action,$p);
     if ($method==='POST' && $action==='request-reset')result(requestPasswordReset($p));
@@ -57,7 +63,9 @@ try {
             $uid=$record['id'];$version=(int)$record['version'];
         }
         session_regenerate_id(true); unset($_SESSION['captcha'],$_SESSION['captchaPasses']); $_SESSION['uid']=$uid; $_SESSION['passwordVersion']=$version; $_SESSION['csrf']=bin2hex(random_bytes(24));
-        result(['user'=>currentUser(),'csrf'=>$_SESSION['csrf']]);
+        $signedIn=currentUser();
+        if((int)$signedIn['admin']===1)trafficExcludeAdmin();
+        result(['user'=>$signedIn,'csrf'=>$_SESSION['csrf']]);
     }
     if ($method==='GET' && $action==='floor') result(floorAvailability($_GET,$u));
     if($method==='GET' && $action==='hours')result(hoursInfo());
@@ -107,7 +115,7 @@ try {
         removeBooking($id,$u['id']);
         result(['ok'=>true]);
     }
-    if ($method==='POST' && $action==='logout') { $entry=$_SESSION['enteredUntil']; $_SESSION=[]; session_regenerate_id(true); $_SESSION=['enteredUntil'=>$entry,'csrf'=>bin2hex(random_bytes(24))]; result(['ok'=>true]); }
+    if ($method==='POST' && $action==='logout') { $_SESSION=[]; session_regenerate_id(true); $_SESSION=['csrf'=>bin2hex(random_bytes(24))]; result(['ok'=>true]); }
     if ($method==='POST' && $action==='profile') {
         $name=value($p,'name',120); if ($name==='') reject('invalid');
         query('UPDATE users SET name=? WHERE id=?',[$name,$u['id']]); result(['user'=>currentUser()]);
@@ -125,6 +133,7 @@ try {
             if (!$r->rowCount() && one('SELECT owner FROM claims WHERE code=?',[$hash])['owner']!==$u['id']) reject('denied',403);
             query('UPDATE users SET admin=1 WHERE id=?',[$u['id']]);
         });
+        trafficExcludeAdmin();
         result(['user'=>currentUser()]);
     }
     if (in_array($action,['bookings','book','delete'],true)) {
