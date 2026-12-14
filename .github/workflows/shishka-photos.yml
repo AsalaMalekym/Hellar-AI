@@ -1,0 +1,23 @@
+name: Prepare Shishka menu photographs
+on:
+  push:
+    branches: [shishka/menu-packshots]
+    paths: ['shishka-site/photos/**', '.github/workflows/shishka-photos.yml']
+permissions:
+  contents: read
+jobs:
+  thumbnails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: shishka-site/photos
+      - run: npm install --prefix shishka-site/photos --no-audit --no-fund sharp@0.34.5
+      - run: node shishka-site/photos/prepare.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: menu-thumbnails
+          path: thumbnails/
+          retention-days: 1
