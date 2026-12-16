@@ -83,7 +83,13 @@ def publish(kind, payload):
 
 def main():
     env = {k:v for k,v in os.environ.items() if k.startswith("SABY_") or k in ("PATH","LANG","LC_ALL")}
-    run = subprocess.run(["php", str(Path(__file__).with_name("export.php"))], capture_output=True, env=env)
+    command = ["php", str(Path(__file__).with_name("export.php"))]
+    run = subprocess.run(command, capture_output=True, env=env)
+    # Retry only the read-only export, before publishing a snapshot or a problem marker.
+    if run.returncode == 1 and run.stderr.strip() == b"stock-source":
+        print("Stock source unavailable. Retrying the read once in 60 seconds.", flush=True)
+        time.sleep(60)
+        run = subprocess.run(command, capture_output=True, env=env)
     try:
         if run.returncode:
             code = run.stderr.decode(errors="replace").strip()
