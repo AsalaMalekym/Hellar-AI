@@ -9,6 +9,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ORIGIN = "https://shishka.shop/"
 PUBLIC = Path(__file__).parent / "public"
+MENU = (PUBLIC / "api/pages/menu.php").read_bytes()
+CATALOG = next(iter(re.findall(rb'src="(catalog\.js(?:\?v=[\w.-]+)?)"', MENU)), b"catalog.js")
 TIMEOUT = 8
 MAX_BODY = 600000
 
@@ -32,10 +34,37 @@ def page(body, account):
     number = re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'", (PUBLIC / "api/pages/_contact.php").read_bytes())[1]
     dial = b"tel:+" + re.sub(rb"\D", b"", number)
     marker = b'id="panel-visits"' if account else b'id="menu-search"'
+    if not account:
+        if b'src="' + CATALOG + b'"' not in body or b'captcha.js' in body:
+            return False
+        for host in (b"vk.ru", b"telegram.me"):
+            pattern = rb'href="https://' + re.escape(host) + rb'/[^"]+"'
+            links = sorted(re.findall(pattern, MENU))
+            if not links or sorted(re.findall(pattern, body)) != links:
+                return False
     return (marker in body and b'id="site-entry"' not in body and b"Fatal error" not in body
             and re.findall(rb'href="(tel:[^"]+)"', body) == [dial] * (1 if account else 3)
             and body.count(number) == (2 if account else 4)
             and (b'captcha.js?' in body if account else b'data-open-floor' in body))
+
+
+def read_cards(body):
+    # Read the data as JSON. Never execute scripts downloaded from the site.
+    match = re.fullmatch(rb'(?:\s*//[^\n]*\n)*\s*window\.shishkaMenu\s*=\s*(\[.*\])\s*;?\s*', body, re.S)
+    return json.loads(match[1].decode("utf-8")) if match else None
+
+
+def menu_cards(body):
+    cards = read_cards(body)
+    if not cards or cards != read_cards((PUBLIC / "catalog.js").read_bytes()):
+        return False
+    fields = ("id", "name", "group", "family", "image")
+    for card in cards:
+        if not isinstance(card, dict) or not card.get("price"):
+            return False
+        if not all(isinstance(card.get(k), str) and card[k].strip() for k in fields):
+            return False
+    return len({card["id"] for card in cards}) == len(cards)
 
 
 def state(data):
@@ -56,9 +85,10 @@ def assortment(data):
     if stamp is None:
         print("::warning::Guest catalogue has no usable stock snapshot. Check the stock delivery job.")
     elif type(stamp) is int:
-        age = int((time.time() - stamp) // 60)
-        print(f"Catalogue: stock snapshot age {age} minutes")
-        if age > 60 or age < -2:
+        seconds = int(time.time()) - stamp
+        age = seconds // 60
+        print(f"Catalogue: stock snapshot age {age} minutes ({seconds} seconds total)")
+        if seconds > 3600 or seconds < -120:
             print("::warning::Stock delivery is delayed or timestamp is invalid. Check the separate sync job.")
     else:
         return False
@@ -77,7 +107,7 @@ def check(name, path, contract):
         except HTTPError as exc:
             problem = f"HTTP {exc.code}"
             exc.close()
-        except (URLError, OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+        except (URLError, OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError) as exc:
             problem = type(exc).__name__
         if attempt == 0:
             print(f"Rechecking {name} after {problem}")
@@ -88,8 +118,9 @@ def check(name, path, contract):
 
 def main():
     probes = [
-        ("Guest menu and phone", "", lambda b: page(b, False)),
+        ("Guest menu, contacts and phone", "", lambda b: page(b, False)),
         ("Account and phone", "account.html", lambda b: page(b, True)),
+        ("Menu cards", CATALOG.decode("ascii"), menu_cards),
         ("Menu script", "menu.js", lambda b: b"menu-search" in b),
         ("Booking script", "floor.js", lambda b: b"ShishkaFloor" in b),
         ("Guest session", "api/index.php?action=state", lambda b: state(json.loads(b))),
