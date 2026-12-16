@@ -46,26 +46,40 @@ def stock_data(raw):
 
 def publish(kind, payload):
     data = PREFIX + json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    # The destination denies HTTP access. Even temporary files have a PHP refusal prefix.
-    with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
-        ftp.connect("server244.hosting.reg.ru", 21)
-        ftp.login(os.environ["FTP_USER"], os.environ["FTP_PASSWORD"])
-        ftp.prot_p()
-        ftp.cwd("api/stock-cache")
-        temporary = "stage-" + secrets.token_hex(16) + ".php"
+    for attempt in range(2):
+        # A timed-out rename may already have succeeded. Never replay it.
+        rename_started = False
         try:
-            ftp.storbinary("STOR " + temporary, io.BytesIO(data))
-            ftp.rename(temporary, kind + ".php")
-        except Exception:
-            try: ftp.delete(temporary)
-            except ftplib.error_perm: pass
-            raise
-        if kind == "snapshot" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
-            received = hashlib.sha256()
-            ftp.retrbinary("RETR snapshot.php", received.update)
-            if received.digest() != hashlib.sha256(data).digest():
-                raise RuntimeError("The stored balance snapshot differs from the export.")
-            print("Verified the delivered snapshot on the site host.")
+            # The destination denies HTTP access. Even temporary files have a PHP refusal prefix.
+            with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=25) as ftp:
+                ftp.connect("server244.hosting.reg.ru", 21)
+                ftp.login(os.environ["FTP_USER"], os.environ["FTP_PASSWORD"])
+                ftp.prot_p()
+                ftp.cwd("api/stock-cache")
+                temporary = "stage-" + secrets.token_hex(16) + ".php"
+                try:
+                    ftp.storbinary("STOR " + temporary, io.BytesIO(data))
+                    rename_started = True
+                    ftp.rename(temporary, kind + ".php")
+                except Exception:
+                    try:
+                        ftp.delete(temporary)
+                    except ftplib.all_errors:
+                        pass
+                    raise
+                if kind == "snapshot" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+                    received = hashlib.sha256()
+                    ftp.retrbinary("RETR snapshot.php", received.update)
+                    if received.digest() != hashlib.sha256(data).digest():
+                        raise RuntimeError("The stored balance snapshot differs from the export.")
+                    print("Verified the delivered snapshot on the site host.")
+            return
+        except TimeoutError:
+            if kind != "snapshot" or attempt or rename_started:
+                raise
+            print("Stock upload timed out before rename. Retrying once on a new connection.")
+            time.sleep(5)
+
 
 def main():
     env = {k:v for k,v in os.environ.items() if k.startswith("SABY_") or k in ("PATH","LANG","LC_ALL")}
