@@ -28,6 +28,11 @@ def sync(env, publish):
                   (sum(r.get('published') is False for r in candidates),
                    sum(r.get('published') is None for r in candidates),
                    sum(r.get('published') is not None and type(r.get('published')) is not bool for r in candidates)))
+            print("Retail safeguards: %d missing flag, %d attributes, %d modifiers, %d mandatory/unknown, %d incomplete paths, %d portion units, %d tea groups." %
+                  tuple(sum(bool(check(r)) for r in candidates) for check in (
+                      lambda r:r.get('noFlag'),lambda r:r.get('attributes'),lambda r:r.get('modifiers'),
+                      lambda r:r.get('required'),lambda r:r.get('unknownParent'),lambda r:serving(r['unit']),
+                      lambda r:'чай' in r['category'].casefold())))
             prices = {c['name'].casefold():c['price'] for c in cards_data()}
             print("Retail cross-check: %d equal existing prices, %d variants." %
                   (sum(r['price']==prices[r['name'].strip().casefold()] for r in candidates),
@@ -62,6 +67,9 @@ def cards_data():
 def card_names():
     return {c['name'].casefold() for c in cards_data()}
 
+def serving(unit):
+    return unit.strip().casefold().strip('.') in {'шт','порц','порция','усл','услуга','чайник'}
+
 def select(rows):
     import re
     from collections import Counter
@@ -83,7 +91,7 @@ def select(rows):
             continue
         if re.search('материал|сырь|закуп|себестоим|внутрен|инвентар|табак|алкогол|полуфабрикат',norm(r['category'])):
             continue
-        if norm(r['unit']).strip('.') not in {'шт','порц','порция','усл','услуга','чайник'}:
+        if not serving(r['unit']):
             continue
         price = r['price']
         if type(price) not in (int,float) or not 1<=price<=100000 or int(price)!=price:

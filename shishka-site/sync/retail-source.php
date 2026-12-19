@@ -79,9 +79,16 @@ trait RetailSource {
                     continue;
                 }
                 $id=$this->id($row['id']??null);
+                $modifiers=$row['modifiers']??[];
+                $required=!is_array($modifiers);
+                if(!$required)foreach($modifiers as $mod){
+                    if(!is_array($mod)||!is_numeric($mod['minCount']??null)||$mod['minCount']!=0)$required=true;
+                }
                 $items[]=['key'=>hash('sha256',"retail:$point:$price:$id"),'name'=>$title,
                     'price'=>$row['cost']??null,'unit'=>$row['unit']??'','parent'=>$parent,
-                    'published'=>$row['published']??null,'variant'=>!empty($row['modifiers'])||!empty($row['attributes'])];
+                    'published'=>$row['published']??null,'noFlag'=>!array_key_exists('published',$row),
+                    'attributes'=>!empty($row['attributes']),'modifiers'=>!empty($modifiers),'required'=>$required,
+                    'variant'=>$required||!empty($row['attributes'])];
             }
             if($more){
                 $last=end($page);$cursor=$this->id($last['hierarchicalId']??null);
@@ -93,7 +100,9 @@ trait RetailSource {
         foreach($items as &$row){
             $parent=$row['parent'];unset($row['parent']);$path=[];
             while($parent!==''&&$parent!=='0'){
-                if(!isset($folders[$parent])||count($path)>10){$row['variant']=true;break;}
+                if(!isset($folders[$parent])||count($path)>10){
+                    $row['unknownParent']=true;$row['variant']=true;break;
+                }
                 [$title,$parent]=$folders[$parent];$path[]=$title;
             }
             $row['category']=implode(' / ',array_reverse($path));
