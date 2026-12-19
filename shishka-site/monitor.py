@@ -35,18 +35,28 @@ def page(body, account):
     number = re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'", (PUBLIC / "api/pages/_contact.php").read_bytes())[1]
     dial = b"tel:+" + re.sub(rb"\D", b"", number)
     marker = b'id="panel-visits"' if account else b'id="menu-search"'
+    if account and b'id="stock-apply"' not in body:
+        return False
     if not account:
         if b'src="' + CATALOG + b'"' not in body or b'captcha.js' in body:
             return False
         retail = re.search(rb'<meta name="retail-menu" content="([^"]*)"', body)
-        if retail:
-            rows = json.loads(html.unescape(retail[1].decode("utf-8")))
-            allowed = {c["id"] for c in read_cards((PUBLIC / "catalog.js").read_bytes()) if type(c["price"]) is int}
-            if rows != [] and (not isinstance(rows, dict) or not set(rows) <= allowed or not all(
-                isinstance(row, list) and len(row)==2 and type(row[0]) is int and 0<row[0]<=100000
-                and type(row[1]) is bool for row in rows.values())):
-                return False
-            print(f"Retail: {len(rows)} public price bindings")
+        if not retail:
+            return False
+        rows = json.loads(html.unescape(retail[1].decode("utf-8")))
+        allowed = {c["id"]: c["price"] for c in read_cards((PUBLIC / "catalog.js").read_bytes())
+                   if type(c["price"]) is int}
+        if rows != [] and (not isinstance(rows, dict) or not set(rows) <= allowed.keys() or not all(
+            isinstance(row, list) and len(row)==2 and type(row[0]) is int and 0<row[0]<=100000
+            and type(row[1]) is bool for row in rows.values())):
+            return False
+        print(f"Retail: {len(rows)} public price bindings")
+        if rows:
+            changed = sum(row[0] != allowed[key] for key, row in rows.items())
+            stopped = sum(row[1] for row in rows.values())
+            print(f"Retail: {changed} prices differ from fallback, {stopped} stopped")
+        else:
+            print("::warning::Retail bindings absent. Guest menu uses the approved static catalogue.")
         for host in (b"vk.ru", b"telegram.me"):
             pattern = rb'href="https://' + re.escape(host) + rb'/[^"]+"'
             links = sorted(re.findall(pattern, MENU))
@@ -131,7 +141,7 @@ def main():
         ("Guest menu, contacts and phone", "", lambda b: page(b, False)),
         ("Account and phone", "account.html", lambda b: page(b, True)),
         ("Menu cards", CATALOG.decode("ascii"), menu_cards),
-        ("Menu script", "menu.js", lambda b: b"menu-search" in b),
+        ("Menu script", "menu.js", lambda b: b"menu-search" in b and b"retail-menu" in b),
         ("Booking script", "floor.js", lambda b: b"ShishkaFloor" in b),
         ("Guest session", "api/index.php?action=state", lambda b: state(json.loads(b))),
         ("Hours", "api/index.php?action=hours", lambda b: len(json.loads(b)["week"]) == 7),
