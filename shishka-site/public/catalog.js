@@ -6,7 +6,7 @@ window.shishkaMenu = [
     "group": "Кальяны",
     "family": "hookah",
     "description": "По будням с 12:00 до 16:00.",
-    "image": "hookah-03",
+    "image": "lounge/shishka-business",
     "price": 1000
   },
   {
@@ -15,7 +15,7 @@ window.shishkaMenu = [
     "group": "Кальяны",
     "family": "hookah",
     "description": "По будням с 12:00 до 16:00.",
-    "image": "hookah-02",
+    "image": "lounge/shishka-business-leaf",
     "price": 1200
   },
   {
@@ -24,7 +24,7 @@ window.shishkaMenu = [
     "group": "Кальяны",
     "family": "hookah",
     "description": "Классический паровой коктейль.",
-    "image": "hookah-04",
+    "image": "lounge/shishka-standard",
     "price": 1600
   },
   {
@@ -33,7 +33,7 @@ window.shishkaMenu = [
     "group": "Кальяны",
     "family": "hookah",
     "description": "Микс с добавлением сигарного листа.",
-    "image": "hookah-02",
+    "image": "lounge/shishka-standard-leaf",
     "price": 1800
   },
   {
@@ -42,7 +42,7 @@ window.shishkaMenu = [
     "group": "Кальяны",
     "family": "hookah",
     "description": "Коктейль на основе сигарного листа.",
-    "image": "hookah-01",
+    "image": "lounge/shishka-cigar-leaf",
     "price": 2000
   },
   {
@@ -51,7 +51,7 @@ window.shishkaMenu = [
     "group": "Травяной чай",
     "family": "herbal",
     "description": "Травы, сухофрукты и цветочные лепестки.",
-    "image": "tea-01",
+    "image": "lounge/tea-01",
     "price": 370,
     "size": "Чайник 500 или 800 мл"
   },
@@ -61,7 +61,7 @@ window.shishkaMenu = [
     "group": "Фруктовый чай",
     "family": "fruit",
     "description": "Каркаде с вишней и розой.",
-    "image": "tea-05",
+    "image": "lounge/tea-05",
     "price": 370,
     "size": "Чайник 500 или 800 мл"
   },
@@ -71,7 +71,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "улун",
     "description": "Утёсный улун с оттенком сухофруктов.",
-    "image": "tea-16",
+    "image": "lounge/tea-16",
     "price": 470
   },
   {
@@ -80,7 +80,7 @@ window.shishkaMenu = [
     "group": "Травяной чай",
     "family": "herbal",
     "description": "Травяной сбор с яблочной нотой.",
-    "image": "tea-02",
+    "image": "lounge/tea-02",
     "price": 370,
     "size": "Чайник 500 или 800 мл"
   },
@@ -90,7 +90,7 @@ window.shishkaMenu = [
     "group": "Фруктовый чай",
     "family": "fruit",
     "description": "Ягодный чай с мятной свежестью.",
-    "image": "tea-06",
+    "image": "lounge/tea-06",
     "price": 320,
     "size": "Чайник 500 или 800 мл"
   },
@@ -100,7 +100,7 @@ window.shishkaMenu = [
     "group": "Ароматизированный чай",
     "family": "flavored",
     "description": "Чёрный чай с бергамотом.",
-    "image": "tea-08",
+    "image": "lounge/tea-08",
     "price": 320,
     "size": "Чайник 500 или 800 мл"
   },
@@ -110,7 +110,7 @@ window.shishkaMenu = [
     "group": "Травяной чай",
     "family": "herbal",
     "description": "Ягодный сбор с мятой и шалфеем.",
-    "image": "tea-03",
+    "image": "lounge/tea-03",
     "price": 270,
     "size": "Чайник 500 или 800 мл"
   },
@@ -120,7 +120,7 @@ window.shishkaMenu = [
     "group": "Травяной чай",
     "family": "herbal",
     "description": "Иван-чай, шиповник и календула.",
-    "image": "tea-04",
+    "image": "lounge/tea-04",
     "price": 270,
     "size": "Чайник 500 или 800 мл"
   },
@@ -130,7 +130,7 @@ window.shishkaMenu = [
     "group": "Фруктовый чай",
     "family": "fruit",
     "description": "Гибискус, фрукты и ягоды.",
-    "image": "tea-07",
+    "image": "lounge/tea-07",
     "price": 320,
     "size": "Чайник 500 или 800 мл"
   },
@@ -140,7 +140,7 @@ window.shishkaMenu = [
     "group": "Ароматизированный чай",
     "family": "flavored",
     "description": "Травянистый вкус с цветочными нотами.",
-    "image": "tea-09",
+    "image": "lounge/tea-09",
     "price": 270,
     "size": "Чайник 500 или 800 мл"
   },
@@ -150,7 +150,7 @@ window.shishkaMenu = [
     "group": "Ароматизированный чай",
     "family": "flavored",
     "description": "Чёрный чай с лёгкой терпкостью.",
-    "image": "tea-10",
+    "image": "lounge/tea-10",
     "price": 270,
     "size": "Чайник 500 или 800 мл"
   },
@@ -160,7 +160,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "зелёный",
     "description": "Зелёный чай с цветочным послевкусием.",
-    "image": "tea-11",
+    "image": "lounge/tea-11",
     "price": 570
   },
   {
@@ -169,7 +169,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "зелёный",
     "description": "Зелёный чай с ароматом жасмина.",
-    "image": "tea-12",
+    "image": "lounge/tea-12",
     "price": 470
   },
   {
@@ -178,7 +178,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "красный",
     "description": "Красный чай с сосновым дымком.",
-    "image": "tea-13",
+    "image": "lounge/tea-13",
     "price": 570
   },
   {
@@ -187,7 +187,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "красный",
     "description": "Мягкий красный чай с карамельной нотой.",
-    "image": "tea-14",
+    "image": "lounge/tea-14",
     "price": 520
   },
   {
@@ -196,7 +196,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "красный",
     "description": "Красный чай с ореховыми нотами.",
-    "image": "tea-15",
+    "image": "lounge/tea-15",
     "price": 420
   },
   {
@@ -205,7 +205,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "улун",
     "description": "Тёмный улун с медовыми нотами.",
-    "image": "tea-17",
+    "image": "lounge/tea-17",
     "price": 570
   },
   {
@@ -214,7 +214,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "улун",
     "description": "Сливочный аромат с оттенком карамели.",
-    "image": "tea-18",
+    "image": "lounge/tea-18",
     "price": 520
   },
   {
@@ -223,7 +223,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "улун",
     "description": "Светлый улун со сливочным вкусом.",
-    "image": "tea-19",
+    "image": "lounge/tea-19",
     "price": 420
   },
   {
@@ -232,7 +232,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "улун",
     "description": "Светлый улун с нотой сирени.",
-    "image": "tea-20",
+    "image": "lounge/tea-20",
     "price": 420
   },
   {
@@ -241,7 +241,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "улун",
     "description": "Цветочный аромат и травянистое послевкусие.",
-    "image": "tea-21",
+    "image": "lounge/tea-21",
     "price": 520
   },
   {
@@ -250,7 +250,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "габа",
     "description": "Тёмный улун из Тайваня.",
-    "image": "tea-22",
+    "image": "lounge/tea-22",
     "price": 1170
   },
   {
@@ -259,7 +259,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "габа",
     "description": "Тайваньский улун с пряным ароматом.",
-    "image": "tea-23",
+    "image": "lounge/tea-23",
     "price": 920
   },
   {
@@ -268,7 +268,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "габа",
     "description": "Прожаренный улун с нотами выпечки.",
-    "image": "tea-24",
+    "image": "lounge/tea-24",
     "price": 770
   },
   {
@@ -277,7 +277,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "габа",
     "description": "Медовый аромат с деликатной кислинкой.",
-    "image": "tea-25",
+    "image": "lounge/tea-25",
     "price": 670
   },
   {
@@ -286,7 +286,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "пуэр",
     "description": "Выдержанный пуэр с древесными нотами.",
-    "image": "tea-26",
+    "image": "lounge/tea-26",
     "price": "от 770 ₽"
   },
   {
@@ -295,7 +295,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "пуэр",
     "description": "Тёмный шу пуэр китайской фабрики Хайвань.",
-    "image": "tea-27",
+    "image": "lounge/tea-27",
     "price": "от 620 ₽"
   },
   {
@@ -304,7 +304,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "пуэр",
     "description": "Тёмный пуэр из Куньмина.",
-    "image": "tea-28",
+    "image": "lounge/tea-28",
     "price": "от 470 ₽"
   },
   {
@@ -313,7 +313,7 @@ window.shishkaMenu = [
     "group": "Китайский чай",
     "family": "пуэр",
     "description": "Молодой пуэр с ореховым послевкусием.",
-    "image": "tea-29",
+    "image": "lounge/tea-29",
     "price": "от 420 ₽"
   }
 ];

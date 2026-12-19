@@ -19,7 +19,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <link rel="stylesheet" href="style.css?v=cards1">
   <link rel="stylesheet" href="floor.css?v=lounge1">
   <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=contact1"></script>
-  <script src="catalog.js?v=menu5" defer></script>
+  <script src="catalog.js?v=menu6-lounge" defer></script>
   <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
 <script src="floor.js?v=stats1" defer></script>
