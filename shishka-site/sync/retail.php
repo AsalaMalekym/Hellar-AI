@@ -8,6 +8,6 @@ try {
     echo json_encode(['items'=>$rows],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
 }catch(Throwable $e){
     $code=$e->getMessage();
-    $known=['stock-auth','stock-rights','stock-format','stock-source','retail-default','retail-ambiguous','retail-schema','retail-point','retail-empty'];
+    $known=['stock-auth','stock-rights','stock-format','stock-source','retail-default','retail-unverified','retail-many','retail-ambiguous','retail-schema','retail-point','retail-empty'];
     fwrite(STDERR,in_array($code,$known,true)?$code:'retail-error');exit(1);
 }

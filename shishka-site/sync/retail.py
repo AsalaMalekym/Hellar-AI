@@ -1,10 +1,11 @@
 """Private read-only Retail bridge. Never print raw API replies, keys or names."""
 import json
 import subprocess
+import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
-CODES = {'stock-auth','stock-rights','stock-format','stock-source','retail-default','retail-ambiguous','retail-schema','retail-point','retail-empty','retail-error'}
+CODES = {'stock-auth','stock-rights','stock-format','stock-source','retail-default','retail-unverified','retail-many','retail-ambiguous','retail-schema','retail-point','retail-empty','retail-error'}
 
 def read(env):
     test = subprocess.run(['php', str(HERE/'retail-check.php')], env={}, capture_output=True, timeout=10)
@@ -16,15 +17,23 @@ def read(env):
         return code if code in CODES else 'retail-error', []
     return 'ok', json.loads(run.stdout)['items']
 
-def sync(env):
-    code, rows = read(env)
-    if code != 'ok':
+def sync(env, publish):
+    try:
+        code, rows = read(env)
+        matches = select(rows) if code == 'ok' else []
+        if rows:
+            print('Retail validation: %d rows, %d published, %d safe matches, %d initial price matches.' %
+                  (len(rows),sum(r.get('published') is True for r in rows),len(matches),sum(r['initial'] for r in matches)))
+        if not matches and code == 'ok':
+            code = 'retail-unmatched'
+    except Exception:
+        matches, code = [], 'retail-error'
+    if not matches:
         print('::warning::Retail price list unavailable: '+code)
+        publish('retail-problem', {'code':code, 'at':int(time.time())})
         return
-    print('Retail read: %d rows, %d with sales price.' % (len(rows),sum(r['price'] is not None for r in rows)))
-    matches = select(rows)
-    print('Retail validation: %d published, %d safe matches, %d initial price matches.' %
-          (sum(r.get('published') is True for r in rows),len(matches),sum(r['initial'] for r in matches)))
+    publish('retail', {'at':int(time.time()), 'rows':matches})
+    print('Retail delivery: %d validated candidates staged for the host.' % len(matches))
 
 def select(rows):
     import re

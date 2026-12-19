@@ -116,7 +116,7 @@ def main():
     print(f"Delivered {len(groups)} warehouses, {len(categories)} categories and {len(quantities)} quantity records.")
     try:
         import retail
-        retail.sync(env)
+        retail.sync(env, publish)
     except Exception:
         print("::warning::Retail read incomplete. Previous menu retained.")
     return 0

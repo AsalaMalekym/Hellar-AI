@@ -19,7 +19,7 @@ trait RetailSource {
         if(!$price){
             $lists=$this->get('nomenclature/price-list',['pointId'=>$point,
                 'actualDate'=>(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d'),'pageSize'=>100]);
-            if(!empty($lists['outcome']['hasMore']))reject('retail-ambiguous');
+            if(!empty($lists['outcome']['hasMore']))reject('retail-many');
             $active=$lists['priceLists']??$lists['prices']??$lists['priceList']??$lists['pricelists']??null;
             if($active===null){
                 // Only accept one explicit collection of named lists in the response envelope.
@@ -29,10 +29,14 @@ trait RetailSource {
             }
             if(!is_array($active)||!array_is_list($active))reject('retail-schema');
             if(!$active)reject('retail-default');
-            $matches=array_values(array_filter($active,static function($list){
-                return preg_match('/^(?:розничн(?:ая цена|ые цены|ый прайс(?:-лист)?)|розница|меню шишка|меню для сайта)$/iuD',trim($list['name']??''));
-            }));
-            if(count($matches)!==1)reject('retail-ambiguous');
+            $matches=[];$standard=[];
+            foreach($active as $list){
+                $name=trim($list['name']??'');
+                if(preg_match('/^(?:розничн(?:ая цена|ые цены|ый прайс(?:-лист)?)|розница|меню шишка|меню для сайта|прайс для сайта|меню|цена продажи|продажная цена|цена розничная)$/iuD',$name))$matches[]=$list;
+                if(preg_match('/^(?:базовая цена|основной прайс(?:-лист)?|основная цена|прайс-лист|основной|стандартный прайс-лист|базовый прайс-лист)$/iuD',$name))$standard[]=$list;
+            }
+            if(!$matches&&count($active)===1&&count($standard)===1)$matches=$standard;
+            if(count($matches)!==1)reject(count($active)===1?'retail-unverified':'retail-ambiguous');
             $price=$matches[0]['id']??null;
         }
         $price=$this->id($price);
