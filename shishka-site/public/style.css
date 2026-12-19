@@ -48,6 +48,13 @@ h1{font-size:clamp(6.5rem,11.3vw,11.8rem);line-height:.93;letter-spacing:-.047em
 .intro{font-size:clamp(1.03rem,1.4vw,1.24rem);line-height:1.5;color:#e0d6c9}
 .hero-hours{margin:0;color:#e6d3bc;font-size:inherit;font-variant-numeric:tabular-nums}
 .hero-actions{display:flex;align-items:center;gap:12px;margin-top:27px}
+.table-preview{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;min-height:44px;margin-top:6px;color:#f6eadb;font-size:.92rem;line-height:1.35;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #090503}
+.table-preview time{white-space:nowrap}
+.table-preview strong{font-weight:600;color:var(--gold);overflow-wrap:anywhere}
+.table-preview time:not([hidden])+strong{padding-inline-start:9px;border-inline-start:1px solid #edc28a70}
+.table-preview [data-icon]{color:var(--gold);width:16px;height:16px}
+.table-preview:hover strong,.table-preview:focus-visible strong{text-decoration:underline;text-underline-offset:4px}
+[dir=rtl] .table-preview [data-icon=arrow]{transform:scaleX(-1)}
 .button{font-family:inherit;justify-content:center;gap:10px;min-height:51px;padding:13px 22px;border-radius:10px;font-size:.93rem;font-weight:600;line-height:1.3;transition:background .2s,border-color .2s}
 .button.gold{background:#edc28a;color:#26180a;border:1px solid #efcc97}
 .gold:hover{background:#f0d7a7}
@@ -192,6 +199,8 @@ html{scroll-padding-top:91px}
   .hero-actions{margin-top:21px}
   .hero-actions .button{min-height:49px;flex:auto;font-size:.9rem;gap:7px;padding:10px}
   .hero-actions .outline i{display:none}
+  .table-preview{gap:6px;font-size:.85rem;margin-bottom:-14px}
+  .table-preview time:not([hidden])+strong{padding-inline-start:7px}
   .hero-meta{position:static;gap:10px 15px;flex-wrap:wrap;margin-top:24px;font-size:.83rem;padding-block:16px 21px;justify-content:space-between}
   .hero-meta .address-link{gap:5px}
   .hero-meta .meta-rule{display:none}

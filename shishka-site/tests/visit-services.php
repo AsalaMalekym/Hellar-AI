@@ -24,8 +24,23 @@ assert(visitPeriod($period+['to'=>'18:01'])===[$date.' 18:00',$date.' 20:00']);
 $request=$period+['requestId'=>bin2hex(random_bytes(16))];
 $_SERVER['HTTP_USER_AGENT']='Mozilla/5.0 (Android)';
 $_SESSION=[];
+$_SESSION['csrf']='fixture';
+$before=$evening->setTime(17,45);
+assert(tablePreview($before)===['date'=>$date,'from'=>'18:00','today'=>true,'free'=>5,'total'=>5]);
+assert(tablePreview($evening->setTime(23,0))===['date'=>$evening->modify('+1 day')->format('Y-m-d'),'from'=>'11:00','today'=>false,'free'=>5,'total'=>5]);
+saveHours(['week'=>array_fill(0,7,null)]);
+assert(tablePreview($before)===null);
+saveHours(['week'=>array_fill(0,7,['11:00','23:00'])]);
 trafficEvent(['event'=>'page','source'=>'vk'],null);
 $b=saveBooking($request,$u);
+assert(tablePreview($before)['free']===4);
+// A busy bar seat does not reduce the count. The other tables can all fill up.
+foreach(['bar1','tv','duo','trio','chester'] as $i=>$id){
+    query('INSERT INTO bookings(id,label,table_key,start_at,end_at,note) VALUES(?,?,?,?,?,?)',
+        ['preview-'.$id,roomLayout()[$id]['label'],$id,$date.' 19:45',$date.' 21:00','']);
+    assert(tablePreview($before)['free']===4-$i);
+}
+query("DELETE FROM bookings WHERE id LIKE 'preview-%'");
 $retry=saveBooking($request,$u);
 assert($b['created'] && empty($retry['created']) && $retry['ok'] && $retry['id']===$b['id']);
 assert(trafficReport('1')['totals']['bookings']===1);
@@ -51,12 +66,14 @@ try{seatWalkIn(array_merge($walk,['until'=>$date.' 18:01']),$arrival);throw new 
 catch(ApiException $e){assert($e->getMessage()==='overlap');}
 assert(seatWalkIn($walk,$arrival)===seatWalkIn($walk,$arrival->modify('+1 minute')));
 assert(walkInAvailability($arrival)['tables']['fireplace']['busy']);
+assert(tablePreview($arrival->modify('-15 minutes'))['free']===4);
 $seated=bookingRows($date.' 16:00',$date.' 16:01')[0];assert($seated['status']==='arrived'&&(int)$seated['walk_in']===1);
 try{saveBooking(array_merge($period,['from'=>'17:00','to'=>'18:00','requestId'=>bin2hex(random_bytes(16))]),$guest);throw new Exception('double booking accepted');}
 catch(ApiException $e){assert($e->getMessage()==='overlap');}
 removeBooking($walk['requestId']);
 removeBooking($b['id'],$guest['id']);assert(deliverBookingMail()===0);assert(dispatchWaitlist()['sent']===0);
 saveHours(['week'=>array_fill(0,7,['18:00','02:00'])]);
+assert(tablePreview($evening->setTime(23,50))['from']==='00:00');
 assert(duringHours($date.' 23:00',parseDate($date)->modify('+1 day')->format('Y-m-d').' 01:00'));
 assert(!duringHours($date.' 09:00',$date.' 10:00'));
 assert(bookingRows($date.' 17:59',$date.' 20:01')[0]['status']==='booked');

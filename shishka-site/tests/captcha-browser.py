@@ -62,6 +62,32 @@ def check_browser(site, mailbox):
             })().catch(()=>done([]));
         """)
         assert missing==[[422,"captcha"]]*3
+        # A summary view is not a booking intent. Test on loopback only.
+        driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument",{"source":
+            "window.hallOpens=0;window.addEventListener('guest-hall',()=>window.hallOpens++);"})
+        driver.get(site+"/")
+        for width in (360,390):
+            driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride",{
+                "width":width,"height":840,"deviceScaleFactor":1,"mobile":True})
+            summary=shown(".table-preview")
+            stamp=shown(".table-preview time").get_attribute("datetime")
+            assert "5 свободных столиков" in summary.text
+            assert driver.execute_script("""
+                const el=arguments[0],r=el.getBoundingClientRect();
+                return r.left>=0 && r.right<=innerWidth && el.scrollWidth<=el.clientWidth
+                    && document.documentElement.scrollWidth<=innerWidth && innerWidth===arguments[1]
+            """,summary,width)
+        assert driver.execute_script("return window.hallOpens") == 0
+        click(".table-preview")
+        shown('#floor-places [data-state="free"]')
+        assert driver.execute_script("return window.hallOpens") == 1
+        assert shown("#floor-date").get_attribute("value")==stamp[:10]
+        assert shown("#floor-from").get_attribute("value")==stamp[11:16]
+        assert len(driver.find_elements(By.CSS_SELECTOR,'#floor-places [data-state="free"]'))==8
+        click("#floor-close")
+        shown(".table-preview time")
+        driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride",{})
+        print("Verified table preview, guest plan and mobile widths 360 and 390.")
         driver.get(site+"/#menu")
         shown("#menu-search")
         shown("#tariffs .tariff")

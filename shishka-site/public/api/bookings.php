@@ -67,6 +67,22 @@ function floorAvailability($p,$user) {
     }
     return ['tables'=>$tables,'slot'=>$initial,'withinHours'=>duringHours($start,$end),'admin'=>(bool)$admin,'signedIn'=>(bool)$user,'csrf'=>$_SESSION['csrf']];
 }
+// A public count for the same arrival and service window the guest plan opens.
+function tablePreview(DateTimeImmutable $now) {
+    $slot=nextVisitSlot($now);
+    if(!$slot)return null;
+    $floor=floorAvailability($slot,null);
+    if(!$floor['withinHours'])return null;
+    $total=0;$free=0;
+    foreach(roomLayout() as $id=>$place){
+        if($place['seats']<=1)continue; // Single bar seats are not tables.
+        $busy=$floor['tables'][$id]['busy']??null;
+        if(!is_bool($busy))return null;
+        $total++;
+        if(!$busy)$free++;
+    }
+    return $total ? $slot+['today'=>$slot['date']===$now->format('Y-m-d'),'free'=>$free,'total'=>$total] : null;
+}
 function saveBooking($p,$visitor=null) {
     [$start,$end]=visitPeriod($p);
     $layout=roomLayout(); $requestId=null;

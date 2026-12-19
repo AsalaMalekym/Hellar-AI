@@ -4,7 +4,13 @@ require __DIR__.'/_contact.php';
 require_once __DIR__.'/../visit-tools.php';
 $week=weeklyHours();
 $daily=count(array_filter($week,static function($day)use($week){return $day!==$week[0];}))===0;
-$shift=$week[(int)venueNow()->format('N')-1];
+$now=venueNow();
+$shift=$week[(int)$now->format('N')-1];
+$preview=null;
+try{
+    require_once __DIR__.'/../bookings.php';
+    $preview=tablePreview($now);
+}catch(Throwable $e){ /* An unavailable plan must not block the menu. */ }
 ?>
 <!doctype html>
 <html lang="ru">
@@ -16,7 +22,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
   <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="style.css?v=cards2-hours">
+  <link rel="stylesheet" href="style.css?v=tables1">
   <link rel="stylesheet" href="floor.css?v=lounge1">
   <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=contact1"></script>
   <?php
@@ -27,7 +33,7 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <script src="catalog.js?v=menu6-lounge" defer></script>
   <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
-<script src="floor.js?v=stats1" defer></script>
+<script src="floor.js?v=tables1" defer></script>
   <script src="menu.js?v=retail1" defer></script>
   <link rel="stylesheet" href="metrics-choice.css?v=stats1">
 </head>
@@ -51,6 +57,9 @@ $shift=$week[(int)venueNow()->format('N')-1];
           <h1 id="title">Шишка</h1>
           <p class="intro">Кальяны и чай под кирпичными сводами<br class="wide-only"> в центре Рязани.</p>
           <div class="hero-actions"><a class="button gold" href="#booking" data-open-floor><i data-icon="calendar"></i>Забронировать столик</a><a class="button outline" href="#menu"><i data-icon="menu"></i>Смотреть меню</a></div>
+          <a class="table-preview" href="#booking" data-open-floor data-preview="<?= htmlspecialchars(json_encode($preview),ENT_QUOTES) ?>" aria-haspopup="dialog">
+            <i data-icon="clock" aria-hidden="true"></i><time hidden></time><strong>План зала</strong><i data-icon="arrow" aria-hidden="true"></i>
+          </a>
         </div>
         <div class="hero-meta"><a class="address-link" href="#contacts"><i data-icon="pin"></i>Краснорядская ул., 5</a><span class="meta-rule"></span><p class="hero-hours"><span><?= $daily?'Ежедневно':'Сегодня' ?></span> · <?php if($shift): ?><bdi dir="ltr"><time><?= htmlspecialchars($shift[0]) ?></time>–<time><?= htmlspecialchars($shift[1]) ?></time></bdi><?php else: ?><span>Выходной</span><?php endif; ?></p><span class="meta-rule"></span><a href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener" class="rating" aria-label="Рейтинг 5,0, читать отзывы в Яндекс Картах"><img src="media/yandex-maps.png" alt="" width="22" height="22"><strong>5,0</strong><span class="star" aria-hidden="true">★</span><span>Яндекс Карты</span></a></div>
       </div>

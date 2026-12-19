@@ -297,7 +297,72 @@
     ++sequence;clearInterval(refreshTimer);availability=null;receipt=null;myOpen=false;dialog.replaceChildren();
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open&&!sending)refresh();});
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-open-floor]');if(!b)return;e.preventDefault();open(b.hasAttribute('data-floor-mine')?{mine:true}:b.dataset.floorDate?{date:b.dataset.floorDate}:{});});
+  const preview=document.querySelector('.table-preview');
+  let previewSlot=null;
+  function setupPreview(){
+    const time=preview.querySelector('time'),label=preview.querySelector('strong');
+    let onScreen=true,timer,controller;
+    function render(data){
+      previewSlot=null;
+      time.hidden=true;time.removeAttribute('datetime');time.textContent='';
+      label.textContent=t('План зала');preview.removeAttribute('aria-label');
+      if(!data||!/^\d{4}-\d{2}-\d{2}$/.test(data.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.from)
+        ||typeof data.today!=='boolean'||!Number.isInteger(data.free)||!Number.isInteger(data.total)
+        ||data.total<1||data.free<0||data.free>data.total)return;
+      const {date,from,free,total}=data,lang=ui.prefs.lang;
+      const day=data.today?t('Сегодня'):new Intl.DateTimeFormat(lang,{timeZone:'UTC',day:'numeric',month:'short'}).format(new Date(date+'T00:00:00Z'));
+      time.dateTime=date+'T'+from+'+03:00';time.textContent=day+', '+from;time.hidden=false;
+      if(lang==='ru'){
+        const noun=new Intl.PluralRules('ru').select(free);
+        label.textContent=free===0?'Все столики заняты':free+' '+(noun==='one'?'свободный столик':noun==='few'?'свободных столика':'свободных столиков');
+      }else{
+        const titles={en:'Tables available',de:'Freie Tische',fr:'Tables libres',es:'Mesas libres',it:'Tavoli liberi',pt:'Mesas livres',tr:'Boş masalar',ar:'الطاولات المتاحة',zh:'可订桌位',ja:'空きテーブル',ko:'예약 가능 테이블',hi:'खाली टेबल',bn:'খালি টেবিল',ur:'دستیاب میزیں',id:'Meja tersedia',vi:'Bàn trống',fa:'میزهای آزاد',uk:'Вільні столики'};
+        label.textContent=(titles[lang]||t('Свободно'))+' \u2066'+free+'/'+total+'\u2069';
+      }
+      preview.setAttribute('aria-label',t('План зала')+'. '+time.textContent+'. '+label.textContent);
+      previewSlot={date,from};
+    }
+    function stop(){
+      clearTimeout(timer);
+      controller?.abort();controller=null;
+      render(null);
+    }
+    async function update(){
+      stop();
+      if(!onScreen||document.hidden||dialog.open)return;
+      const current=controller=new AbortController();
+      const timeout=setTimeout(()=>current.abort(),8000);
+      try{
+        const response=await fetch('api/index.php?action=table-preview',{cache:'no-store',signal:current.signal});
+        if(!response.ok)throw Error('offline');
+        const result=await response.json();
+        if(controller===current&&!current.signal.aborted)render(result.preview);
+      }catch{ /* Keep the ordinary floor link when freshness cannot be verified. */ }
+      finally{
+        clearTimeout(timeout);
+        if(controller===current){controller=null;timer=setTimeout(update,60000);}
+      }
+    }
+    try{render(JSON.parse(preview.dataset.preview));}catch{render(null);}
+    timer=setTimeout(update,60000);
+    if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{
+      if(onScreen===entry.isIntersecting)return;
+      onScreen=entry.isIntersecting;
+      if(onScreen)update();else stop();
+    },{rootMargin:'100px'}).observe(preview);
+    document.addEventListener('visibilitychange',update);
+    window.addEventListener('pagehide',stop);
+    window.addEventListener('pageshow',e=>{if(e.persisted)update();});
+    window.addEventListener('floor-change',update);
+    dialog.addEventListener('close',update);
+  }
+  if(preview)ui.ready.then(setupPreview);
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-open-floor]');if(!b)return;
+    e.preventDefault();
+    if(b===preview&&previewSlot&&!isPast(previewSlot))open(previewSlot);
+    else open(b.hasAttribute('data-floor-mine')?{mine:true}:b.dataset.floorDate?{date:b.dataset.floorDate}:{});
+  });
   window.ShishkaFloor={open,resume,showVisits:(box,token)=>{csrf=token;return showMine(box);},hasDraft:()=>!!readDraft(draftKey),takeEdit:()=>{const e=readDraft(editKey);writeDraft(editKey,null);return e;}};
   function openBookingLink(){
     if(location.hash==='#booking'){open();return;}

@@ -37,6 +37,10 @@ try {
         result(guestAssortment(stockReadFile('snapshot'),stockReadFile('problem'),time()));
     }
     if ($method==='GET' && $action==='rates') result(rates());
+    if ($method==='GET' && $action==='table-preview') {
+        session_write_close();
+        result(['preview'=>tablePreview(venueNow())]);
+    }
     $u=currentUser(false);
     if($method==='POST' && $action==='traffic')result(trafficEvent($p,$u));
     if(in_array($action,['analytics','metrika'],true)){

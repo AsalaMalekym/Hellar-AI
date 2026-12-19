@@ -1,4 +1,5 @@
 """Check the published guest pages and ordinary guest API contract without creating an account."""
+import html
 import json
 import re
 from pathlib import Path
@@ -18,6 +19,12 @@ def read(path):
 
 def main():
     root=Path(__file__).parent / "public"
+    table_count=sum(p["seats"]>1 for p in json.loads((root/"room.json").read_bytes()))
+    def check_preview(data):
+        assert set(data)=={"date","from","free","total","today"}
+        assert type(data["today"]) is bool and type(data["free"]) is int
+        assert 0<=data["free"]<=data["total"]==table_count
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}",data["date"]) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d",data["from"])
     phone=re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'",(root/'api/pages/_contact.php').read_bytes())[1]
     dial=b'tel:+'+re.sub(rb'\D',b'',phone)
     assert re.fullmatch(rb'tel:\+7\d{10}',dial)
@@ -37,6 +44,10 @@ def main():
         else:
             assert re.search(rb'<meta name="retail-menu" content="[^"]*" data-as-of="[0-9]{1,12}">',body)
             assert b'menu.js?v=retail1' in body
+            assert b'floor.js?v=tables1' in body and b'style.css?v=tables1' in body
+            preview=re.search(rb'data-preview="([^"]+)"',body)
+            assert preview,path
+            check_preview(json.loads(html.unescape(preview[1].decode())))
             assert b'id="metrics-settings"'  in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
             if not path:
                 print("Published guest menu counter:",counter[1].decode() or "disabled by administrator")
@@ -46,6 +57,10 @@ def main():
     assert status==200 and json.loads(body)["user"] is None and json.loads(body)["csrf"]
     status,body,_=read("api/index.php?action=floor&initial=1")
     assert status==200 and not json.loads(body)["admin"] and json.loads(body)["tables"]
+    status,body,_=read("api/index.php?action=table-preview")
+    assert status==200 and set(json.loads(body))=={"preview"}
+    check_preview(json.loads(body)["preview"])
+    print("Verified public table preview and refresh.")
     for action in ("stock","bookings","analytics","retail-refresh"):
         status,body,_=read("api/index.php?action="+action)
         expected=(403,"denied") if action=="analytics" else (401,"login")
@@ -54,6 +69,7 @@ def main():
     for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
         version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
         if path in ("menu.js","stock.js"):version="retail1"
+        if path in ("floor.js","style.css"):version="tables1"
         status,body,_=read(path+"?v="+version)
         assert status==200 and body==(root/path).read_bytes(),path
     from concurrent.futures import ThreadPoolExecutor
