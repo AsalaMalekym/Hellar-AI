@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Only the point's default sales price list. The warehouse catalogue is never a price source.
+// Only the point's default or an explicitly named retail price list. The warehouse catalogue is never a price source.
 trait RetailSource {
     function retailList() {
         $r=$this->get('point/list',['withPrices'=>'true','pageSize'=>100]);
@@ -16,9 +16,41 @@ trait RetailSource {
         $p=$points[0];
         $point=$this->id($p['id']??null);
         $price=$p['defaultPriceList']??null;
-        if(!$price)reject('retail-default');
+        if(!$price){
+            $lists=$this->get('nomenclature/price-list',['pointId'=>$point,
+                'actualDate'=>(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d'),'pageSize'=>100]);
+            if(!empty($lists['outcome']['hasMore']))reject('retail-ambiguous');
+            $active=$lists['priceLists']??$lists['prices']??$lists['priceList']??$lists['pricelists']??null;
+            if($active===null){
+                // Only accept one explicit collection of named lists in the response envelope.
+                unset($lists['outcome']);
+                if(array_is_list($lists))$active=$lists;
+                elseif(count($lists)===1)$active=reset($lists);
+            }
+            if(!is_array($active)||!array_is_list($active))reject('retail-schema');
+            if(!$active)reject('retail-default');
+            $matches=array_values(array_filter($active,static function($list){
+                return preg_match('/^(?:розничн(?:ая цена|ые цены|ый прайс(?:-лист)?)|розница|меню шишка|меню для сайта)$/iuD',trim($list['name']??''));
+            }));
+            if(count($matches)!==1)reject('retail-ambiguous');
+            $price=$matches[0]['id']??null;
+        }
         $price=$this->id($price);
-        $query=['pointId'=>$point,'priceListId'=>$price,'pageSize'=>25,'order'=>'after','noStopList'=>'false'];
+        $all=$this->retailPageSet($point,$price,false);
+        $online=$this->retailPageSet($point,$price,true);
+        $keys=array_column($online,'price','key');
+        $full=array_column($all,'price','key');
+        if(array_diff_key($keys,$full)||!$all)reject('retail-empty');
+        foreach($all as &$item){
+            $key=$item['key'];
+            if(isset($keys[$key])&&$item['price']!==$keys[$key])reject('stock-format');
+            // No inference from a missing SKU in a warehouse or a completely empty response.
+            $item['stopped']=$online&&!array_key_exists($key,$keys);
+        }
+        return $all;
+    }
+    private function retailPageSet($point,$price,$excludeStopped){
+        $query=['pointId'=>$point,'priceListId'=>$price,'pageSize'=>25,'order'=>'after','noStopList'=>$excludeStopped?'true':'false'];
         $seen=[];$items=[];$folders=[];
         do {
             $r=$this->get('v2/nomenclature/list',$query);
@@ -36,7 +68,7 @@ trait RetailSource {
                 $id=$this->id($row['id']??null);
                 $items[]=['key'=>hash('sha256',"retail:$point:$price:$id"),'name'=>$title,
                     'price'=>$row['cost']??null,'unit'=>$row['unit']??'','parent'=>$parent,
-                    'variant'=>!empty($row['modifiers'])||!empty($row['attributes'])];
+                    'published'=>$row['published']??null,'variant'=>!empty($row['modifiers'])||!empty($row['attributes'])];
             }
             if($more){
                 $last=end($page);$cursor=$this->id($last['hierarchicalId']??null);
@@ -44,7 +76,7 @@ trait RetailSource {
                 $seen[$cursor]=true;$query['position']=$cursor;
             }
         }while($more);
-        if(!$items)reject('retail-empty');
+
         foreach($items as &$row){
             $parent=$row['parent'];unset($row['parent']);$path=[];
             while($parent!==''&&$parent!=='0'){
