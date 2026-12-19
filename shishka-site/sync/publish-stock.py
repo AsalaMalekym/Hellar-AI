@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from delivery_check import remember
 
 PREFIX = b"<?php http_response_code(404); exit; __halt_compiler();\n"
 ERRORS = {"stock-auth", "stock-rights", "stock-format", "stock-warehouse", "stock-source"}
@@ -73,6 +74,7 @@ def publish(kind, payload):
                     if received.digest() != hashlib.sha256(data).digest():
                         raise RuntimeError("The stored balance snapshot differs from the export.")
                     print("Verified the delivered snapshot on the site host.")
+            remember(kind, payload)
             return
         except TimeoutError:
             if kind != "snapshot" or attempt or rename_started:
