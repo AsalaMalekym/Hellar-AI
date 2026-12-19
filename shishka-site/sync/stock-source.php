@@ -21,7 +21,9 @@ function stockHttp($url,$headers,$payload=null) {
     if (!is_array($data) || isset($data['error'])) reject($payload!==null?'stock-auth':'stock-format',422);
     return $data;
 }
+require_once __DIR__.'/retail-source.php';
 final class SabyStockSource {
+    use RetailSource;
     private $credentials,$token,$http;
     function __construct($secret,$token='', $http='stockHttp') {
         $this->credentials=is_array($secret)?$secret:['secret_key'=>$secret];
