@@ -27,3 +27,6 @@ assert sent[1][0]=='retail-problem' and sent[1][1]['code']=='retail-point'
 retail.read=lambda env: ('ok',[row,row])
 retail.sync({},staged)
 assert sent[2][0]=='retail-problem' and 'rows' not in sent[2][1]
+retail.read=lambda env: ('ok',[dict(row,verify=True)])
+retail.sync({},staged)
+assert sent[-1][0]=='retail-problem' and sent[-1][1]['code']=='retail-unverified'

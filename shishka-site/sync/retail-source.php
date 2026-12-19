@@ -16,6 +16,7 @@ trait RetailSource {
         $p=$points[0];
         $point=$this->id($p['id']??null);
         $price=$p['defaultPriceList']??null;
+        $verify=false;
         if(!$price){
             $lists=$this->get('nomenclature/price-list',['pointId'=>$point,
                 'actualDate'=>(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d'),'pageSize'=>100]);
@@ -36,9 +37,16 @@ trait RetailSource {
                 if(preg_match('/^(?:базовая цена|основной прайс(?:-лист)?|основная цена|прайс-лист|основной|стандартный прайс-лист|базовый прайс-лист)$/iuD',$name))$standard[]=$list;
             }
             if(!$matches&&count($active)===1&&count($standard)===1)$matches=$standard;
-            if(count($matches)!==1)reject(count($active)===1?'retail-unverified':'retail-ambiguous');
+            if(!$matches&&count($active)===1){
+                $label=trim($active[0]['name']??'');
+                if($label===''||preg_match('/закуп|себестоим|входн|поставщи|оптов|внутрен|персонал|сырь|покупк|склад|расход|акци|доставк|purchase|wholesale|cost/iu',$label))reject('retail-unverified');
+                $matches=$active;
+                $verify=true;
+            }
+            if(count($matches)!==1)reject('retail-ambiguous');
             $price=$matches[0]['id']??null;
         }
+        if(!$price)reject('retail-zero');
         $price=$this->id($price);
         $all=$this->retailPageSet($point,$price,false);
         $online=$this->retailPageSet($point,$price,true);
@@ -46,6 +54,7 @@ trait RetailSource {
         $full=array_column($all,'price','key');
         if(array_diff_key($keys,$full)||!$all)reject('retail-empty');
         foreach($all as &$item){
+            $item['verify']=$verify;
             $key=$item['key'];
             if(isset($keys[$key])&&$item['price']!==$keys[$key])reject('stock-format');
             // No inference from a missing SKU in a warehouse or a completely empty response.

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
-CODES = {'stock-auth','stock-rights','stock-format','stock-source','retail-default','retail-unverified','retail-many','retail-ambiguous','retail-schema','retail-point','retail-empty','retail-error'}
+CODES = {'stock-auth','stock-rights','stock-format','stock-source','retail-default','retail-zero','retail-unverified','retail-many','retail-ambiguous','retail-schema','retail-point','retail-empty','retail-error'}
 
 def read(env):
     test = subprocess.run(['php', str(HERE/'retail-check.php')], env={}, capture_output=True, timeout=10)
@@ -22,8 +22,17 @@ def sync(env, publish):
         code, rows = read(env)
         matches = select(rows) if code == 'ok' else []
         if rows:
+            approved = card_names()
+            print("Retail coverage: %d priced, %d distinct keys, %d title candidates." %
+                  (sum(type(r.get('price')) in (int,float) and r['price']>0 for r in rows),
+                   len({r['key'] for r in rows}),sum(r['name'].strip().casefold() in approved for r in rows)))
             print('Retail validation: %d rows, %d published, %d safe matches, %d initial price matches.' %
                   (len(rows),sum(r.get('published') is True for r in rows),len(matches),sum(r['initial'] for r in matches)))
+        if any(r.get('verify') for r in rows):
+            # One unnamed point list is insufficient. Verify against independent existing sales prices.
+            anchors = [r for r in matches if r['initial']]
+            if len(anchors)<5 or len({r['price'] for r in anchors})<3 or len(anchors)*5<len(matches)*4:
+                matches, code = [], 'retail-unverified'
         if not matches and code == 'ok':
             code = 'retail-unmatched'
     except Exception:
@@ -35,11 +44,17 @@ def sync(env, publish):
     publish('retail', {'at':int(time.time()), 'rows':matches})
     print('Retail delivery: %d validated candidates staged for the host.' % len(matches))
 
+def cards_data():
+    raw = (HERE.parent/'public/catalog.js').read_text(encoding='utf-8')
+    return json.loads(raw.split('window.shishkaMenu =',1)[1].strip().rstrip(';'))
+
+def card_names():
+    return {c['name'].casefold() for c in cards_data()}
+
 def select(rows):
     import re
     from collections import Counter
-    raw = (HERE.parent/'public/catalog.js').read_text(encoding='utf-8')
-    cards = json.loads(raw.split('window.shishkaMenu =',1)[1].strip().rstrip(';'))
+    cards = cards_data()
     def norm(s):
         return ' '.join(s.casefold().replace('ё','е').split())
     names = {norm(c['name']):c for c in cards}
