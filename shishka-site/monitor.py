@@ -31,6 +31,18 @@ def get(path):
         return body if response.status == 200 and 0 < len(body) <= MAX_BODY else b""
 
 
+def retail_age(stamp, now):
+    if not stamp:
+        print("::warning::Retail price snapshot has no confirmed timestamp.")
+        return
+    age = now-stamp
+    print(f"Retail: applied price snapshot age {age//60} minutes ({age} seconds total)")
+    if age < -120 or age > 3600:
+        print("::warning::Check the applied Retail price snapshot separately from warehouse delivery.")
+    elif age > 900:
+        print("Retail: price snapshot older than one scheduled interval.")
+
+
 def page(body, account):
     number = re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'", (PUBLIC / "api/pages/_contact.php").read_bytes())[1]
     dial = b"tel:+" + re.sub(rb"\D", b"", number)
@@ -40,7 +52,7 @@ def page(body, account):
     if not account:
         if b'src="' + CATALOG + b'"' not in body or b'captcha.js' in body:
             return False
-        retail = re.search(rb'<meta name="retail-menu" content="([^"]*)"', body)
+        retail = re.search(rb'<meta name="retail-menu" content="([^"]*)"(?: data-as-of="([0-9]{1,12})")?>', body)
         if not retail:
             return False
         rows = json.loads(html.unescape(retail[1].decode("utf-8")))
@@ -52,6 +64,7 @@ def page(body, account):
             return False
         print(f"Retail: {len(rows)} public price bindings")
         if rows:
+            retail_age(int(retail[2] or 0), int(time.time()))
             changed = sum(row[0] != allowed[key] for key, row in rows.items())
             stopped = sum(row[1] for row in rows.values())
             print(f"Retail: {changed} prices differ from fallback, {stopped} stopped")

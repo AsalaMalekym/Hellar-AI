@@ -35,7 +35,8 @@ def main():
             assert b'id="stock-apply"' in body and b'stock.js?v=retail1' in body
             assert not counter[1] and b'id="metrics-settings"' not in body,path
         else:
-            assert b'name="retail-menu"' in body and b'menu.js?v=retail1' in body
+            assert re.search(rb'<meta name="retail-menu" content="[^"]*" data-as-of="[0-9]{1,12}">',body)
+            assert b'menu.js?v=retail1' in body
             assert b'id="metrics-settings"'  in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
             if not path:
                 print("Published guest menu counter:",counter[1].decode() or "disabled by administrator")

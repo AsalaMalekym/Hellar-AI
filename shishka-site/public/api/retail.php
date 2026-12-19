@@ -64,7 +64,9 @@ function retailAdmin(){
     $code=$attempt>($last??0)?(($failure['at']??0)===$attempt?$failure['code']:'review'):null;
     return ['at'=>$last,'attempt'=>$attempt,'code'=>$code,'count'=>count($state['items']),'changes'=>$state['changes']];
 }
-function retailPublic(){
+function retailPublic(&$asOf=null){
+    // Stamp and prices must describe the same accepted transaction, even during a refresh.
+    $asOf=null;
     $state=retailState();$items=[];
     if(!$state['at'])return [];
     $cards=retailCards();
@@ -72,5 +74,6 @@ function retailPublic(){
         if(($cards[$id]['name']??null)!==$row['name'])continue;
         $items[$id]=[$row['price'],$row['stopped']&&$state['at']>=time()-3600];
     }
+    if($items)$asOf=$state['at'];
     return $items;
 }

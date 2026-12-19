@@ -21,9 +21,16 @@ require_once __DIR__.'/../public/api/retail.php';
     assert(retailMerge($a,$feed,$cards,$now+4000)===$a);
     transaction(static function()use($b){
         query("INSERT INTO venue_settings(k,v) VALUES('retail_v1',?)",[json_encode($b)]);
-        assert(retailPublic()===['raspberry'=>[345,true]]);
+        assert(retailPublic($asOf)===['raspberry'=>[345,true]]);
+        assert($asOf===$b['at']);
+        $stale=$b;
+        $stale['at']=time()-3605;
+        query("UPDATE venue_settings SET v=? WHERE k='retail_v1'",[json_encode($stale)]);
+        assert(retailPublic($asOf)===['raspberry'=>[345,false]]);
+        assert($asOf===$stale['at']);
         assert(strpos(json_encode(retailAdmin()),str_repeat('f',64))===false);
         query("DELETE FROM venue_settings WHERE k='retail_v1'");
+        assert(retailPublic($asOf)===[] && $asOf===null);
     });
     echo "Verified scoped Retail bindings, price changes, stop flags and rollback on invalid feeds.\n";
 })();

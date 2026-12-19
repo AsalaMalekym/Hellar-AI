@@ -211,6 +211,8 @@ def check_browser(site, mailbox):
             driver.get(site+"/#menu")
             shown(".tile")
             assert any("375" in el.text and "Альпийский луг" in el.text for el in driver.find_elements(By.CSS_SELECTOR,".tile"))
+            stamp=driver.find_element(By.CSS_SELECTOR,'meta[name="retail-menu"]').get_attribute("data-as-of")
+            assert 0<=time.time()-int(stamp)<120
             assert "f"*64 not in driver.page_source
             print("Verified protected Retail import and mobile guest display with isolated fixtures.")
         finally:
