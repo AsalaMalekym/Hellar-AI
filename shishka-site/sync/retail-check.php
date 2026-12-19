@@ -22,3 +22,11 @@ $withoutDefault=new SabyStockSource('','fixture',static function($url){
 });
 $rows=$withoutDefault->retailList();
 if($rows[0]['stopped']||!$rows[1]['stopped'])exit(1);
+$characteristics=new SabyStockSource('','fixture',static function($url){
+    if(strpos($url,'point/list?')!==false)return ['salesPoints'=>[['id'=>1,'defaultPriceList'=>7]]];
+    $a=['name'=>'Чай','id'=>2,'cost'=>310,'published'=>null,'attributes'=>[['name'=>'Цвет','value'=>'чёрный']]];
+    $b=['name'=>'Вариант','id'=>3,'cost'=>380,'attributes'=>[['name'=>'Объём','price'=>120]]];
+    return ['nomenclatures'=>[$a,$b],'outcome'=>['hasMore'=>false]];
+});
+$rows=$characteristics->retailList();
+if($rows[0]['variant']||$rows[0]['noFlag']||!$rows[1]['variant'])exit(1);

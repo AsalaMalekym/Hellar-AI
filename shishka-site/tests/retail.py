@@ -39,3 +39,9 @@ for flag in (None,False,0,1,'true'):
     retail.read=lambda env: ('ok',[dict(row,published=flag)])
     retail.sync({},staged)
     assert sent[-1][0]=='retail-problem' and sent[-1][1]['code']=='retail-unpublished'
+legacy=[dict(r,published=None,noFlag=False,modifiers=False,attributes=True) for r in approved]
+retail.read=lambda env: ('ok',legacy)
+retail.sync({},staged)
+assert sent[-1][0]=='retail' and {r['id'] for r in sent[-1][1]['rows']}==set(retail.REVIEWED)
+for patch in [dict(published=False),dict(noFlag=True),dict(variant=True),dict(modifiers=True),dict(category='Материалы')]:
+    assert not select([dict(r,**patch) for r in legacy])

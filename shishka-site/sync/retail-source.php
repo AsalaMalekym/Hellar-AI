@@ -84,11 +84,17 @@ trait RetailSource {
                 if(!$required)foreach($modifiers as $mod){
                     if(!is_array($mod)||!is_numeric($mod['minCount']??null)||$mod['minCount']!=0)$required=true;
                 }
+                // Characteristics alone are not variants. Refuse independent prices or SKUs.
+                $attributes=$row['attributes']??[];
+                $variant=!is_array($attributes);
+                if(!$variant)array_walk_recursive($attributes,static function($v,$key)use(&$variant){
+                    if(preg_match('/price|cost|sku|nomenclature|barcode|variant|modifier|цена|артикул/iu',(string)$key))$variant=true;
+                });
                 $items[]=['key'=>hash('sha256',"retail:$point:$price:$id"),'name'=>$title,
                     'price'=>$row['cost']??null,'unit'=>$row['unit']??'','parent'=>$parent,
                     'published'=>$row['published']??null,'noFlag'=>!array_key_exists('published',$row),
                     'attributes'=>!empty($row['attributes']),'modifiers'=>!empty($modifiers),'required'=>$required,
-                    'variant'=>$required||!empty($row['attributes'])];
+                    'variant'=>$required||$variant];
             }
             if($more){
                 $last=end($page);$cursor=$this->id($last['hierarchicalId']??null);

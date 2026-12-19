@@ -42,7 +42,7 @@ def sync(env, publish):
                    len({r['key'] for r in rows}),sum(r['name'].strip().casefold() in approved for r in rows)))
             print('Retail validation: %d rows, %d published, %d safe matches, %d initial price matches.' %
                   (len(rows),sum(r.get('published') is True for r in rows),len(matches),sum(r['initial'] for r in matches)))
-        if rows and not any(r.get('published') is True for r in rows):
+        if rows and not matches and not any(r.get('published') is True for r in rows):
             matches, code = [], 'retail-unpublished'
         elif any(r.get('verify') for r in rows):
             # One unnamed point list is insufficient. Verify against independent existing sales prices.
@@ -70,6 +70,34 @@ def card_names():
 def serving(unit):
     return unit.strip().casefold().strip('.') in {'шт','порц','порция','усл','услуга','чайник'}
 
+# Previously reviewed fixed-price teas. A null publication field never adds an SKU
+# or grants publication rights to a new card. Only an existing price may be linked.
+REVIEWED = {'alpine': ('Альпийский луг', 370),
+ 'cherry': ('Вишнёвый сад', 370),
+ 'dahongpao': ('Дахунпао', 470),
+ 'taiga': ('Таёжный сбор', 370),
+ 'raspberry': ('Малина с мятой', 320),
+ 'earl-grey': ('Earl Grey', 320),
+ 'herbs': ('Целебные травы', 270),
+ 'immune': ('Имунный', 270),
+ 'fruit-blend': ('Нахальный фрукт', 320),
+ 'green': ('Классический зелёный', 270),
+ 'black': ('Классический чёрный', 270),
+ 'longjing': ('Лунцзин', 570),
+ 'jasmine': ('Жасминовая жемчужина', 470),
+ 'xiaozhong': ('Сяо Чжун копченый премиальный', 570),
+ 'jinjunmei': ('Цзинь Цзюнь Мэй', 520),
+ 'dianhong': ('Дянь Хун', 420),
+ 'dahongpao-premium': ('Дахунпао Премиум', 570),
+ 'milk-premium': ('Молочный улун Премиум', 520),
+ 'milk': ('Молочный улун', 420),
+ 'tieguanyin': ('Тегуаньинь', 420),
+ 'tieguanyin-premium': ('Тегуаньинь Премиум', 520),
+ 'gaba-black-jack': ('Габа Блэк Джек', 1170),
+ 'gaba-alishan': ('Габа Алишань', 920),
+ 'gaba-lugu': ('Габа Лугу', 770),
+ 'gaba-honey': ('Габа Медовая', 670)}
+
 def select(rows):
     import re
     from collections import Counter
@@ -85,8 +113,13 @@ def select(rows):
     for r in rows:
         name = norm(r['name'])
         c = names.get(name)
-        if not c or r['published'] is not True or r['variant'] or used[r['key']]!=1 or repeated[name]!=1:
+        if not c or r['variant'] or used[r['key']]!=1 or repeated[name]!=1:
             continue
+        if r['published'] is not True:
+            if not (r['published'] is None and r.get('noFlag') is False and r.get('modifiers') is False
+                    and r.get('verify') is True and REVIEWED.get(c['id'])==(c['name'],c['price'])
+                    and r['name'].strip()==c['name'] and c['family']!='hookah'):
+                continue
         if not re.fullmatch('[a-f0-9]{64}',r['key']) or type(c['price']) is not int:
             continue
         if re.search('материал|сырь|закуп|себестоим|внутрен|инвентар|табак|алкогол|полуфабрикат',norm(r['category'])):
