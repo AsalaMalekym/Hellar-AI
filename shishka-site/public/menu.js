@@ -33,6 +33,7 @@
     pin: '<path d="M19.5 10.1c0 5.3-7.5 11.1-7.5 11.1S4.5 15.4 4.5 10.1a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.4"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2.5"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4.5M16.5 3v4.5M4 10.5h16"/>',
     map: '<path d="m2 6 6.5-3 7 3L22 3v15l-6.5 3-7-3L2 21zM8.5 3v15m7-12v15"/>'
   };
@@ -119,12 +120,23 @@
     const kind = small ? 'rec' : item.family==='hookah' ? 'tariff' : 'tile';
     const button = element('button', '', 'menu-card '+kind);
     const price = priceText(item);
+    const hours = kind === 'tariff' && item.id.startsWith('weekday') && item.description
+      ? t(item.description) : '';
     button.type = 'button';
     button.setAttribute('aria-haspopup','dialog');
-    button.setAttribute('aria-label', t('Открыть: ') + [t(item.name),price].filter(Boolean).join(', '));
+    button.setAttribute('aria-label', t('Открыть: ') + [t(item.name),price,hours].filter(Boolean).join(', '));
     const portrait = element('picture','','card-photo');
     portrait.append(productImage(item, !small));
     const name = element('span', t(item.name), 'card-name');
+    const label = hours ? element('span', '', 'tariff-copy') : name;
+    if (hours) {
+      const schedule = element('span', '', 'tariff-hours');
+      const clock = element('i');
+      clock.dataset.icon = 'clock';
+      schedule.append(clock, element('span', hours));
+      addIcons(schedule);
+      label.append(name, schedule);
+    }
     const foot = element('span', '', 'card-foot');
     if (price) foot.append(element('bdi',price));
     if (!small) {
@@ -133,7 +145,7 @@
       foot.append(arrow);
       addIcons(foot);
     }
-    button.append(portrait,name,foot);
+    button.append(portrait,label,foot);
     button.addEventListener('click', () => showProduct(item));
     return button;
   }
@@ -288,7 +300,6 @@
     if(offers.length){
       const head=element('div','','tariff-heading');
       head.append(element('h3',t('Кальяны'),'menu-title'));
-      if(offers.some(item=>item.id.startsWith('weekday')))head.append(element('p',t('Бизнес')+' · '+t('По будням с 12:00 до 16:00.'),'tariff-hours'));
       const rows=element('div','','tariff-list');
       rows.append(...offers.map(item=>productButton(item)));
       amounts.append(head,rows);

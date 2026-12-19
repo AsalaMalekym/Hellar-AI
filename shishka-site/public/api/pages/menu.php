@@ -16,14 +16,14 @@ $shift=$week[(int)venueNow()->format('N')-1];
   <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
   <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="style.css?v=cards1">
+  <link rel="stylesheet" href="style.css?v=cards2-hours">
   <link rel="stylesheet" href="floor.css?v=lounge1">
   <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=contact1"></script>
   <script src="catalog.js?v=menu6-lounge" defer></script>
   <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
 <script src="floor.js?v=stats1" defer></script>
-  <script src="menu.js?v=contact1" defer></script>
+  <script src="menu.js?v=hours1" defer></script>
   <link rel="stylesheet" href="metrics-choice.css?v=stats1">
 </head>
 <body id="top">
