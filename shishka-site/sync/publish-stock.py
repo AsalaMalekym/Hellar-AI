@@ -83,6 +83,18 @@ def publish(kind, payload):
 
 def main():
     env = {k:v for k,v in os.environ.items() if k.startswith("SABY_") or k in ("PATH","LANG","LC_ALL")}
+    # A transport failure for balances must not be reported as a Retail API failure.
+    try:
+        return balances(env)
+    finally:
+        try:
+            import retail
+            retail.sync(env, publish)
+        except Exception:
+            print("::warning::Retail staging incomplete. Previous menu retained.")
+
+
+def balances(env):
     command = ["php", str(Path(__file__).with_name("export.php"))]
     run = subprocess.run(command, capture_output=True, env=env)
     # Retry only the read-only export, before publishing a snapshot or a problem marker.
@@ -114,11 +126,6 @@ def main():
     quantities = [row for group in groups for row in group["items"] if row["quantity"] is not None]
     categories = {row["category"] for row in quantities if row["category"]}
     print(f"Delivered {len(groups)} warehouses, {len(categories)} categories and {len(quantities)} quantity records.")
-    try:
-        import retail
-        retail.sync(env, publish)
-    except Exception:
-        print("::warning::Retail read incomplete. Previous menu retained.")
     return 0
 
 if __name__ == "__main__":

@@ -12,3 +12,18 @@ assert not select([row,row])
 assert not select([row,dict(row,key='a'*64)])
 assert not select([row,dict(row,name='Другой')])
 assert select([dict(row,price=330,stopped=True)])[0]['initial'] is False
+
+import retail
+sent=[]
+def staged(kind, data):
+    sent.append((kind, data))
+
+retail.read=lambda env: ('ok',[row])
+retail.sync({},staged)
+assert sent[0][0]=='retail' and sent[0][1]['rows']==select([row])
+retail.read=lambda env: ('retail-point',[])
+retail.sync({},staged)
+assert sent[1][0]=='retail-problem' and sent[1][1]['code']=='retail-point'
+retail.read=lambda env: ('ok',[row,row])
+retail.sync({},staged)
+assert sent[2][0]=='retail-problem' and 'rows' not in sent[2][1]
