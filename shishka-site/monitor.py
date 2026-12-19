@@ -1,4 +1,5 @@
 """Small public GET checks for shishka.shop. Never print response bodies, sessions or guest data."""
+import html
 import json
 import re
 import sys
@@ -37,6 +38,15 @@ def page(body, account):
     if not account:
         if b'src="' + CATALOG + b'"' not in body or b'captcha.js' in body:
             return False
+        retail = re.search(rb'<meta name="retail-menu" content="([^"]*)"', body)
+        if retail:
+            rows = json.loads(html.unescape(retail[1].decode("utf-8")))
+            allowed = {c["id"] for c in read_cards((PUBLIC / "catalog.js").read_bytes()) if type(c["price"]) is int}
+            if rows != [] and (not isinstance(rows, dict) or not set(rows) <= allowed or not all(
+                isinstance(row, list) and len(row)==2 and type(row[0]) is int and 0<row[0]<=100000
+                and type(row[1]) is bool for row in rows.values())):
+                return False
+            print(f"Retail: {len(rows)} public price bindings")
         for host in (b"vk.ru", b"telegram.me"):
             pattern = rb'href="https://' + re.escape(host) + rb'/[^"]+"'
             links = sorted(re.findall(pattern, MENU))

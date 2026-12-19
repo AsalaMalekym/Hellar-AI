@@ -194,6 +194,29 @@ def check_browser(site, mailbox):
         click(".report-filters button:last-child")
         wait.until(lambda d:len(d.find_elements(By.CSS_SELECTOR,".report-bar"))==30)
         assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
+        # Only the temporary loopback store receives this synthetic price list.
+        staged=PUBLIC/"api"/"stock-cache"/"retail.php"
+        row={"id":"alpine","key":"f"*64,"price":370,"stopped":False}
+        try:
+            driver.get(site+"/account.html#stock")
+            shown("#stock-apply")
+            for offset,price in [(-10,370),(-5,375)]:
+                row["price"]=price
+                with staged.open("x") as f:
+                    f.write("<?php http_response_code(404); exit; __halt_compiler();\n"+json.dumps({"at":int(time.time())+offset,"rows":[row]}))
+                click("#stock-apply")
+                wait.until(lambda d:str(price)+" ₽" in d.find_element(By.ID,"stock-history").get_attribute("textContent"))
+                staged.unlink()
+            assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
+            driver.get(site+"/#menu")
+            shown(".tile")
+            assert any("375" in el.text and "Альпийский луг" in el.text for el in driver.find_elements(By.CSS_SELECTOR,".tile"))
+            assert "f"*64 not in driver.page_source
+            print("Verified protected Retail import and mobile guest display with isolated fixtures.")
+        finally:
+            staged.unlink(missing_ok=True)
+            with sqlite3.connect(database) as db:
+                db.execute("DELETE FROM venue_settings WHERE k='retail_v1'")
         driver.get(site+"/account.html#admin")
         click("#walk-in")
         shown("#walk-limit")

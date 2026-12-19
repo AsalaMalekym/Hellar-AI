@@ -8,6 +8,7 @@ $_SERVER['DOCUMENT_ROOT']=realpath(__DIR__.'/../public');
 foreach(['core','bookings','visit-tools','stock','registration','recovery','visit-notifications','seating'] as $module)require $api.$module.'.php';
 require __DIR__.'/menu-brands.php';
 require __DIR__.'/traffic.php';
+require __DIR__.'/retail-host.php';
 $now=venueNow();$date=$now->modify('+2 days')->format('Y-m-d');$u=['id'=>'fixture'];
 assert(weeklyHours()===array_fill(0,7,['11:00','23:00']));
 assert(duringHours($date.' 11:00',$date.' 23:00'));

@@ -20,6 +20,10 @@ try{
     if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){http_response_code(409);exit;}
     $row=one("SELECT v FROM venue_settings WHERE k='last_tick'");
     if(($row['v']??'')!==$auth['digest']){
+        try{
+            require_once __DIR__.'/retail.php';
+            retailApply();
+        }catch(Throwable $e){error_log('Retail import unavailable');}
         updateStockAlerts();$result=dispatchReminders();
         $offered=dispatchWaitlist();
         if(deliverBookingMail()===false||$result['errors']||$offered['errors']){http_response_code(503);exit;}

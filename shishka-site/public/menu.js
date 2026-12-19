@@ -104,6 +104,17 @@
 
   const products = window.shishkaMenu;
   if (!products?.length) return;
+  // Server-rendered, approved overrides only. Keep local artwork, copy and "from" prices.
+  try {
+    const prices=JSON.parse(document.querySelector('meta[name="retail-menu"]')?.content||'{}');
+    for (const product of products) {
+      const row=prices[product.id];
+      if(typeof product.price!=='number'||!Array.isArray(row)||!Number.isSafeInteger(row[0])||row[0]<=0)continue;
+      product.price=row[0];
+      product.stopped=row[1]===true;
+    }
+  } catch {}
+
 
   function productImage(product, lazy=true) {
     const img = element('img');
@@ -113,6 +124,7 @@
     return img;
   }
   function priceText(item) {
+    if (item.stopped) return t('Нет в наличии');
     if (item.price == null) return '';
     return typeof item.price === 'number' ? ui.money(item.price) : t('от')+' '+ui.money(Number(item.price.match(/\d+/)[0]));
   }
@@ -168,7 +180,7 @@
 
     const related = element('section', '', 'related');
     const recGrid = element('div', '', 'rec-grid');
-    const others = products.filter(other => other.id !== item.id && (item.family==='hookah')===(other.family==='hookah'));
+    const others = products.filter(other => !other.stopped && other.id !== item.id && (item.family==='hookah')===(other.family==='hookah'));
     const byRelevance = other => (other.group === item.group ? 4 : 0) + (other.family === item.family ? 2 : 0);
     const recommendations = others.sort((a,b) => byRelevance(b) - byRelevance(a)).slice(0,3);
     for (const other of recommendations) recGrid.append(productButton(other, true));

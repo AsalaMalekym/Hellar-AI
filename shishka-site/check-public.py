@@ -32,9 +32,11 @@ def main():
         counter=re.search(rb'<meta name="shishka-traffic" [^>]+data-counter="([0-9]{0,12})"',body)
         assert counter is not None and b'src="https://mc.yandex.ru/' not in body,path
         if path.startswith("account"):
+            assert b'id="stock-apply"' in body and b'stock.js?v=retail1' in body
             assert not counter[1] and b'id="metrics-settings"' not in body,path
         else:
-            assert b'id="metrics-settings"' in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
+            assert b'name="retail-menu"' in body and b'menu.js?v=retail1' in body
+            assert b'id="metrics-settings"'  in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
             if not path:
                 print("Published guest menu counter:",counter[1].decode() or "disabled by administrator")
         assert "frame-ancestors 'none'" in headers.get("Content-Security-Policy","")
@@ -43,13 +45,14 @@ def main():
     assert status==200 and json.loads(body)["user"] is None and json.loads(body)["csrf"]
     status,body,_=read("api/index.php?action=floor&initial=1")
     assert status==200 and not json.loads(body)["admin"] and json.loads(body)["tables"]
-    for action in ("stock","bookings","analytics"):
+    for action in ("stock","bookings","analytics","retail-refresh"):
         status,body,_=read("api/index.php?action="+action)
         expected=(403,"denied") if action=="analytics" else (401,"login")
         assert (status,json.loads(body)["error"])==expected,action
     stats=("account.js","floor.js","analysis-panel.css","analysis-panel.js","traffic.js","metrics-choice.css","gate-page.js")
     for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
         version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
+        if path in ("menu.js","stock.js"):version="retail1"
         status,body,_=read(path+"?v="+version)
         assert status==200 and body==(root/path).read_bytes(),path
     from concurrent.futures import ThreadPoolExecutor

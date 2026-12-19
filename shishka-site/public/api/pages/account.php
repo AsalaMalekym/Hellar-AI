@@ -8,7 +8,7 @@
 <link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=lounge1"><link rel="stylesheet" href="account.css?v=lounge1"><link rel="stylesheet" href="floor.css?v=lounge1">
 <script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=contact1"></script><meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
-<script src="floor.js?v=stats1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=menu5" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><link rel="stylesheet" href="analysis-panel.css?v=stats1"><script src="analysis-panel.js?v=stats1" defer></script><script src="account.js?v=stats1" defer></script>
+<script src="floor.js?v=stats1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=retail1" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><link rel="stylesheet" href="analysis-panel.css?v=stats1"><script src="analysis-panel.js?v=stats1" defer></script><script src="account.js?v=stats1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -49,6 +49,14 @@
 <div class="date-band"><button type="button" class="acc-btn" id="shift-today" data-t>Сегодня</button><button type="button" class="acc-btn primary" id="walk-in" data-t>Гости с улицы</button><button type="button" class="acc-btn" id="edit-hours" data-t>Часы работы</button><a class="acc-btn" href="#stock"><i data-ai="stock"></i><span data-stock-text="stock">Склад</span></a><button type="button" class="acc-btn" id="admin-floor"><i data-ai="calendar"></i><span data-t>План зала</span></button><label><span data-t>Дата</span><input type="date" id="book-date" required></label><span class="subtle" data-t>Дата и время по Москве</span></div><div id="booking-list" aria-live="polite"></div></article></section>
 <section id="panel-analytics" aria-label="Аналитика сайта" hidden></section>
 <section id="panel-stock" hidden>
+<article class="box" id="stock-retail" hidden>
+  <div class="box-heading">
+    <h2>Меню и цены · Saby Retail</h2>
+    <button class="acc-btn" type="button" id="stock-apply">Обновить из выгрузки</button>
+  </div>
+  <p class="subtle" id="stock-sync" role="status"></p>
+  <details><summary>Журнал изменений</summary><ol id="stock-history"></ol></details>
+</article>
 <article class="box stock-box">
   <div class="box-heading">
     <div><h2 data-stock-text="balances">Остатки материалов</h2><p id="stock-warehouse" class="stock-warehouse" dir="auto"></p></div>

@@ -71,6 +71,14 @@ try {
     if($method==='GET' && $action==='hours')result(hoursInfo());
     if($method==='GET' && $action==='suggestions')result(suggestPlaces($_GET));
     if (!$u) reject('login',401);
+    if($action==='retail-refresh'){
+        if(!(int)$u['admin'])reject('denied',403);
+        if($method!=='POST')reject('invalid',405);
+        limitAttempts('retail-refresh',4,60);
+        require_once __DIR__.'/retail.php';
+        retailApply();
+        result(retailAdmin());
+    }
     if($action==='waitlist' && $method==='POST')result(joinWaitlist($p,$u));
     if($action==='leave-waitlist' && $method==='POST'){
         query('DELETE FROM waitlist WHERE id=? AND owner=?',[value($p,'id',32),$u['id']]);
@@ -106,7 +114,12 @@ try {
         if($action==='stock-minimum'){
             $saved=saveStockMinimum($p);require __DIR__.'/visit-notifications.php';updateStockAlerts();result($saved);
         }
-        result(stockStatus());
+        $stock=stockStatus();
+        try{
+            require_once __DIR__.'/retail.php';
+            $stock['retail']=retailAdmin();
+        }catch(Throwable $e){$stock['retail']=['code'=>'offline'];}
+        result($stock);
     }
     if ($method==='POST' && $action==='reserve') result(saveBooking($p,$u));
     if ($method==='GET' && $action==='my-visits') result(myVisits($u));

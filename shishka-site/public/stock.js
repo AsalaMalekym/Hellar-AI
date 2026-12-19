@@ -117,7 +117,50 @@ window.createShishkaStock=function({api,ui}) {
     }
     body.append(table);
   }
+  let applying=false;
+  function paintRetail(){
+    const data=snapshot?.retail;
+    $('retail').hidden=!data;
+    $('apply').disabled=applying||pending;
+    $('history').replaceChildren();
+    $('sync').textContent='';
+    if(!data)return;
+    const reasons={
+      'stock-rights':'Нет доступа к розничным ценам.',
+      'stock-auth':'Проверьте доступ приложения Saby.',
+      'retail-default':'Нет действующего прайса.',
+      'retail-ambiguous':'Нужно уточнить розничный прайс точки.',
+      'retail-unverified':'Назначьте розничный прайс по умолчанию.',
+      'retail-point':'Не удалось определить точку продаж.',
+      'retail-unmatched':'Нет однозначных совпадений с опубликованными товарами.',
+      review:'Выгрузка требует проверки.'
+    };
+    const lines=[data.at?'Успешно · '+stamp(data.at)+' МСК · позиций: '+data.count:'Успешных обновлений пока нет.'];
+    if(data.code)lines.push(reasons[data.code]||'Обновление недоступно. Сохранены прежние цены.');
+    if(data.attempt&&data.attempt!==data.at)lines.push('Последняя попытка · '+stamp(data.attempt)+' МСК.');
+    if(data.at&&Date.now()/1000-data.at>900)lines.push('Данные старше 15 минут.');
+    $('sync').textContent=lines.join(' ');
+    for(const row of data.changes||[]){
+      const change=row.from===null?'привязка':row.from+' ₽ →';
+      $('history').append(plain('li',stamp(row.at)+' · '+row.name+' · '+change+' '+row.to+' ₽'+(row.stopped?' · нет в наличии':'')));
+    }
+    if(!data.changes?.length)$('history').append(plain('li','Изменений пока нет'));
+  }
+  $('apply').onclick=async()=>{
+    if(!active||!owner||applying||pending||!snapshot)return;
+    const current=version;
+    applying=true;$('apply').disabled=true;
+    try{
+      const data=await api('retail-refresh',{});
+      if(current===version&&snapshot){
+        snapshot.retail=data;paintRetail();
+        $('sync').textContent+=' Последняя переданная выгрузка проверена.';
+      }
+    }catch(e){if(current===version)$('sync').textContent=problem(e.message);}
+    finally{applying=false;$('apply').disabled=pending;}
+  };
   function paint(){
+    paintRetail();
     const meta=[];
     $('warehouse').textContent=groups().length===1?groups()[0].warehouse:'';
     if(snapshot?.configured){
