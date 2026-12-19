@@ -23,12 +23,23 @@ def sync(env, publish):
         matches = select(rows) if code == 'ok' else []
         if rows:
             approved = card_names()
+            candidates = [r for r in rows if r['name'].strip().casefold() in approved]
+            print("Retail eligibility (existing titles): %d explicitly unpublished, %d unspecified, %d other formats." %
+                  (sum(r.get('published') is False for r in candidates),
+                   sum(r.get('published') is None for r in candidates),
+                   sum(r.get('published') is not None and type(r.get('published')) is not bool for r in candidates)))
+            prices = {c['name'].casefold():c['price'] for c in cards_data()}
+            print("Retail cross-check: %d equal existing prices, %d variants." %
+                  (sum(r['price']==prices[r['name'].strip().casefold()] for r in candidates),
+                   sum(bool(r['variant']) for r in candidates)))
             print("Retail coverage: %d priced, %d distinct keys, %d title candidates." %
                   (sum(type(r.get('price')) in (int,float) and r['price']>0 for r in rows),
                    len({r['key'] for r in rows}),sum(r['name'].strip().casefold() in approved for r in rows)))
             print('Retail validation: %d rows, %d published, %d safe matches, %d initial price matches.' %
                   (len(rows),sum(r.get('published') is True for r in rows),len(matches),sum(r['initial'] for r in matches)))
-        if any(r.get('verify') for r in rows):
+        if rows and not any(r.get('published') is True for r in rows):
+            matches, code = [], 'retail-unpublished'
+        elif any(r.get('verify') for r in rows):
             # One unnamed point list is insufficient. Verify against independent existing sales prices.
             anchors = [r for r in matches if r['initial']]
             if len(anchors)<5 or len({r['price'] for r in anchors})<3 or len(anchors)*5<len(matches)*4:
@@ -58,6 +69,8 @@ def select(rows):
     def norm(s):
         return ' '.join(s.casefold().replace('ё','е').split())
     names = {norm(c['name']):c for c in cards}
+    if len(names)!=len(cards) or len({c['id'] for c in cards})!=len(cards):
+        raise ValueError('duplicate local card')
     used = Counter(r['key'] for r in rows)
     repeated = Counter(norm(r['name']) for r in rows)
     result = []

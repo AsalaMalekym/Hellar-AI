@@ -30,3 +30,12 @@ assert sent[2][0]=='retail-problem' and 'rows' not in sent[2][1]
 retail.read=lambda env: ('ok',[dict(row,verify=True)])
 retail.sync({},staged)
 assert sent[-1][0]=='retail-problem' and sent[-1][1]['code']=='retail-unverified'
+approved=[dict(row,key=f'{i:064x}',name=c['name'],price=c['price'],verify=True)
+          for i,c in enumerate(retail.cards_data()) if type(c['price']) is int]
+retail.read=lambda env: ('ok',approved)
+retail.sync({},staged)
+assert sent[-1][0]=='retail' and len(sent[-1][1]['rows'])==len(approved)
+for flag in (None,False,0,1,'true'):
+    retail.read=lambda env: ('ok',[dict(row,published=flag)])
+    retail.sync({},staged)
+    assert sent[-1][0]=='retail-problem' and sent[-1][1]['code']=='retail-unpublished'
