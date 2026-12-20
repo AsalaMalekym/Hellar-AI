@@ -270,6 +270,25 @@ def check_browser(site, mailbox):
             assert 0<=time.time()-int(stamp)<120
             assert "f"*64 not in driver.page_source
             print("Verified protected Retail import and mobile guest display with isolated fixtures.")
+            with urlopen(site+"/api/index.php?action=retail-menu",timeout=5) as response:
+                public=json.load(response)
+                assert set(public)=={"at","now","items"} and public["at"]==int(stamp)
+                assert public["items"]=={"alpine":[375,False]}
+            # Simulate another accepted export in the isolated store while the guest tab stays open.
+            with sqlite3.connect(database) as db:
+                state=json.loads(db.execute("SELECT v FROM venue_settings WHERE k='retail_v1'").fetchone()[0])
+                state["at"]=int(time.time())
+                state["items"]["alpine"]["stopped"]=True
+                db.execute("UPDATE venue_settings SET v=? WHERE k='retail_v1'",(json.dumps(state),))
+            driver.execute_script("""
+                const now=Date.now;
+                try {
+                    Date.now=()=>now()+901000;
+                    window.dispatchEvent(new Event('pageshow'));
+                } finally {Date.now=now;}
+            """)
+            wait.until(lambda d:"Нет в наличии" in d.find_element(By.CSS_SELECTOR,'.tile[data-product-id="alpine"]').text)
+            print("Verified in-place menu refresh with an isolated stop flag.")
         finally:
             staged.unlink(missing_ok=True)
             with sqlite3.connect(database) as db:

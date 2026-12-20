@@ -41,13 +41,14 @@ try{
   $retail=[];$retailAsOf=null;
   try{require_once __DIR__.'/../retail.php';$retail=retailPublic($retailAsOf);}catch(Throwable $e){}
   ?>
+  <meta name="menu-clock" content="<?= time() ?>">
   <meta name="retail-menu" content="<?= htmlspecialchars(json_encode($retail),ENT_QUOTES) ?>" data-as-of="<?= (int)$retailAsOf ?>">
   <script src="catalog.js?v=menu6-lounge" defer></script>
   <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
 <script src="floor.js?v=tables1" defer></script>
   <?php if($newYear): ?><script src="winter.js?v=2027" defer></script><?php endif; ?>
-  <script src="menu.js?v=retail1" defer></script>
+  <script src="menu.js?v=retail2" defer></script>
   <link rel="stylesheet" href="metrics-choice.css?v=stats1">
 </head>
 <body id="top">

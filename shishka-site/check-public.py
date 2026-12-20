@@ -49,7 +49,7 @@ def main():
             assert not counter[1] and b'id="metrics-settings"' not in body,path
         else:
             assert re.search(rb'<meta name="retail-menu" content="[^"]*" data-as-of="[0-9]{1,12}">',body)
-            assert b'menu.js?v=retail1' in body
+            assert b'menu.js?v=retail2' in body
             assert b'floor.js?v=tables1' in body and b'style.css?v=tables1' in body
             preview=re.search(rb'data-preview="([^"]+)"',body)
             assert preview,path
@@ -99,10 +99,19 @@ def main():
         status,body,_=read("api/index.php?action="+action)
         expected=(403,"denied") if action=="analytics" else (401,"login")
         assert (status,json.loads(body)["error"])==expected,action
+    status,body,_=read("api/index.php?action=retail-menu")
+    public=json.loads(body)
+    assert status==200 and set(public)=={"at","now","items"}
+    allowed={c['id'] for c in json.loads((root/'catalog.js').read_text().split('window.shishkaMenu =',1)[1].strip().rstrip(';')) if type(c['price']) is int}
+    if public['items']:
+        assert type(public['at']) is int and public['at']<=public['now']+60
+        for key,row in public['items'].items():
+            assert key in allowed and len(row)==2 and type(row[0]) is int and type(row[1]) is bool
+    print("Verified public menu refresh fields.")
     stats=("account.js","floor.js","analysis-panel.css","analysis-panel.js","traffic.js","metrics-choice.css","gate-page.js")
     for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
         version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
-        if path=="menu.js":version="retail1"
+        if path=="menu.js":version="retail2"
         if path=="stock.js":version="retail2"
         if path in ("floor.js","style.css"):version="tables1"
         status,body,_=read(path+"?v="+version)

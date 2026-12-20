@@ -104,17 +104,45 @@
 
   const products = window.shishkaMenu;
   if (!products?.length) return;
-  // Server-rendered, approved overrides only. Keep local artwork, copy and "from" prices.
-  try {
-    const prices=JSON.parse(document.querySelector('meta[name="retail-menu"]')?.content||'{}');
-    for (const product of products) {
-      const row=prices[product.id];
-      if(typeof product.price!=='number'||!Array.isArray(row)||!Number.isSafeInteger(row[0])||row[0]<=0)continue;
-      product.price=row[0];
-      product.stopped=row[1]===true;
+  // The host exposes only approved overrides. Never replace local artwork or copy.
+  const retailMeta=document.querySelector('meta[name="retail-menu"]');
+  let stamp=Number(retailMeta?.dataset.asOf)||0;
+  let lastCheck=Date.now(), busy=false, expiry;
+  const bound=new Set();
+  function applyPrices(rows,at,now){
+    if(!Number.isSafeInteger(at)||at<=0||at<stamp||!Number.isSafeInteger(now)||at>now+60)return;
+    if(!rows||typeof rows!=='object'||Array.isArray(rows))return;
+    const present=id=>Object.prototype.hasOwnProperty.call(rows,id);
+    if([...bound].some(id=>!present(id)))return;
+    const updates=products.filter(p=>present(p.id));
+    if(!updates.length||updates.length!==Object.keys(rows).length)return;
+    for(const item of updates){
+      const row=rows[item.id];
+      if(typeof item.price!=='number'||!Array.isArray(row)||row.length!==2||
+         !Number.isSafeInteger(row[0])||row[0]<=0||row[0]>100000||typeof row[1]!=='boolean')return;
     }
-  } catch {}
-
+    const remaining=3601-(now-at);
+    let changed=false;
+    for(const item of updates){
+      const [price,stop]=rows[item.id], stopped=stop&&remaining>0;
+      if(item.price!==price||Boolean(item.stopped)!==stopped)changed=true;
+      bound.add(item.id);
+      item.price=price;
+      item.stopped=stopped;
+    }
+    stamp=at;
+    clearTimeout(expiry);
+    if(updates.some(p=>p.stopped)){
+      expiry=setTimeout(()=>{
+        for(const p of updates)p.stopped=false;
+        repaintPrices();
+      },remaining*1000);
+    }
+    return changed;
+  }
+  try{
+    applyPrices(JSON.parse(retailMeta.content),stamp,Number(document.querySelector('meta[name="menu-clock"]')?.content)||stamp);
+  }catch{}
 
   function productImage(product, lazy=true) {
     const img = element('img');
@@ -131,6 +159,7 @@
   function productButton(item, small=false) {
     const kind = small ? 'rec' : item.family==='hookah' ? 'tariff' : 'tile';
     const button = element('button', '', 'menu-card '+kind);
+    button.dataset.productId=item.id;
     const price = priceText(item);
     const hours = kind === 'tariff' && item.id.startsWith('weekday') && item.description
       ? t(item.description) : '';
@@ -162,6 +191,13 @@
     return button;
   }
 
+  function fillRecommendations(recGrid,item){
+    const others = products.filter(other => !other.stopped && other.id !== item.id && (item.family==='hookah')===(other.family==='hookah'));
+    const byRelevance = other => (other.group === item.group ? 4 : 0) + (other.family === item.family ? 2 : 0);
+    const recommendations = others.sort((a,b) => byRelevance(b) - byRelevance(a)).slice(0,3);
+    for (const other of recommendations) recGrid.append(productButton(other, true));
+  }
+
   function showProduct(item) {
     productDialog.dataset.item=item.id;
     const wasOpen = productDialog.open;
@@ -180,10 +216,7 @@
 
     const related = element('section', '', 'related');
     const recGrid = element('div', '', 'rec-grid');
-    const others = products.filter(other => !other.stopped && other.id !== item.id && (item.family==='hookah')===(other.family==='hookah'));
-    const byRelevance = other => (other.group === item.group ? 4 : 0) + (other.family === item.family ? 2 : 0);
-    const recommendations = others.sort((a,b) => byRelevance(b) - byRelevance(a)).slice(0,3);
-    for (const other of recommendations) recGrid.append(productButton(other, true));
+    fillRecommendations(recGrid,item);
     related.append(element('h3', t('Похожие позиции')), recGrid);
 
     const booking = element('div', '', 'bookrow');
@@ -199,6 +232,35 @@
     addIcons(booking);
     openDialog(productDialog);
     if (wasOpen) heading.focus({preventScroll:true});
+  }
+
+  function repaintPrices(){
+    const active=document.activeElement;
+    const selected=active?.dataset.productId, prior=opener?.dataset.productId;
+    renderItems();
+    const card=id=>Array.from(document.querySelectorAll('#items .tile,#tariffs .tariff')).find(btn=>btn.dataset.productId===id);
+    if(prior)opener=card(prior)||search;
+    if(productDialog.open){
+      const item=products.find(p=>p.id===productDialog.dataset.item);
+      const price=productContent.querySelector('.price');
+      if(price)price.textContent=priceText(item);
+      const grid=productContent.querySelector('.rec-grid');
+      grid.replaceChildren();
+      fillRecommendations(grid,item);
+      if(selected)(Array.from(grid.children).find(btn=>btn.dataset.productId===selected)||document.getElementById('product-name')).focus({preventScroll:true});
+    }else if(selected)(card(selected)||search).focus({preventScroll:true});
+  }
+  async function refreshMenu(){
+    if(document.hidden||busy||Date.now()-lastCheck<900000)return;
+    busy=true;lastCheck=Date.now();
+    const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),10000);
+    try{
+      const response=await fetch('api/index.php?action=retail-menu',{cache:'no-store',credentials:'omit',signal:ctl.signal});
+      if(!response.ok)return;
+      const data=await response.json();
+      if(applyPrices(data.items,data.at,data.now))repaintPrices();
+    }catch{ /* Keep the last accepted prices. Stop flags expire independently. */ }
+    finally{clearTimeout(timer);busy=false;}
   }
 
   // Load the list only when a visitor asks for the adult section.
@@ -281,6 +343,9 @@
   brandConfirm.onclick=()=>{confirmed=true;loadBrands(true);document.getElementById('brand-title').focus({preventScroll:true});};
   brandReload.onclick=()=>loadBrands(true);
   setInterval(()=>loadBrands(),90000);
+  setInterval(refreshMenu,60000);
+  document.addEventListener('visibilitychange',refreshMenu);
+  window.addEventListener('pageshow',refreshMenu);
   document.addEventListener('visibilitychange',()=>loadBrands());
   window.addEventListener('pageshow',()=>loadBrands());
   search.addEventListener('input',()=>{shown=pageSize;renderItems();});

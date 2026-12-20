@@ -23,6 +23,12 @@ try {
     if ((int)($_SERVER['CONTENT_LENGTH']??0)>20000) reject('invalid',413);
     $raw=(string)file_get_contents('php://input',false,null,0,20001);
     if (strlen($raw)>20000) reject('invalid',413);
+    // No guest session, source credentials or admin data needed for an open menu.
+    if ($method==='GET' && $action==='retail-menu') {
+        require_once __DIR__.'/retail.php';
+        $items=retailPublic($asOf);
+        result(['at'=>$asOf,'now'=>time(),'items'=>$items]);
+    }
     sessionOpen();
     $p=[];
     if ($method==='POST') {
