@@ -14,17 +14,28 @@ function tgStaffCreator(array $members,string $id):bool{
 }
 function tgEnrolStaff(array $cfg,array $in):?array{
     if(time()>strtotime('2026-12-21 04:00 UTC'))return null;
+    $initial=$in['callback']===null && strpos($in['data'],'/staff ')===0;
+    if($initial){
+        [$address,$target]=array_pad(explode(' ',strtolower(trim(substr($in['data'],7))),2),2,'');
+        return tgPrepareStaff($cfg,$in['id'],$address,$target);
+    }
+    if(!$in['callback'])return null;
+    return tgStaffAction($cfg,$in,null);
+}
+// A setup request only prepares the specific account and owner's private prompt.
+// Password generation always needs a verified Telegram callback from that owner.
+function tgPrepareStaff(array $cfg,string $owner,string $email,string $target):?array{
+    if(!tgStaffAddress($email))return null;
+    return tgStaffAction($cfg,['id'=>$owner],$email,$target);
+}
+function tgStaffAction(array $cfg,array $in,?string $request,string $target=''):?array{
+    if(time()>strtotime('2026-12-21 04:00 UTC'))return null;
     $current=$cfg['chat'];
     $bot=explode(':',$cfg['token'])[0];
     $upgraded='170e2b29999cdfe3fd2c0b1b63e97dd3282f20bffb53c688615f1d61c7387aa6';
     $flag='venue-enrol-20261220';
-    $initial=$in['callback']===null && strpos($in['data'],'/staff ')===0;
-    $request=$initial?strtolower(trim(substr($in['data'],7))):'';
-    if($initial){
-        [$request,$target]=array_pad(explode(' ',$request,2),2,'');
-        if(!tgStaffAddress($request))return null;
-        if($target!=='')$cfg['chat']=$target;
-    }
+    $initial=$request!==null;
+    if($initial&&$target!=='')$cfg['chat']=$target;
     if(!hash_equals($upgraded,hash('sha256',$bot.':'.$cfg['chat'])))return null;
     $group=['chat_id'=>$cfg['chat']];
     $lock=fopen(privateDir().'/enrol-20261220.lock','c');
@@ -60,7 +71,7 @@ function tgEnrolStaff(array $cfg,array $in):?array{
                     $row=['id'=>bin2hex(random_bytes(16)),'hash'=>password_hash(bin2hex(random_bytes(32)),PASSWORD_DEFAULT)];
                     query("INSERT INTO users(id,login,hash,name,theme,lang,currency,admin) VALUES(?,?,?,'Администратор','dark','ru','RUB',1)",[$row['id'],$request,$row['hash']]);
                 }
-                $record=['members'=>$members,'new'=>$fresh,'uid'=>$row['id'],'owner'=>$in['id'],'expires'=>time()+1800,
+                $record=['members'=>$members,'new'=>$fresh,'uid'=>$row['id'],'owner'=>$in['id'],'expires'=>time()+3600,
                     'tag'=>hash('sha256',$row['hash']),'nonce'=>bin2hex(random_bytes(12))];
                 query('INSERT INTO venue_settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v',[$flag,json_encode($record)]);
                 return $record;
@@ -91,6 +102,14 @@ function tgEnrolStaff(array $cfg,array $in):?array{
         });
         $check=one('SELECT hash,admin FROM users WHERE id=? AND login=?',[$row['id'],$row['login']]);
         if(!$check || (int)$check['admin']!==1 || !password_verify($password,$check['hash']))throw new RuntimeException();
-        return ['text'=>'Права администратора и пароль сайта проверены. Данные отправлены '.($shared?'в закрытую группу.':'в этот личный чат.')];
+        $status=$shared?'в закрытую группу.':'в этот личный чат.';
+        if($shared){
+            $pinned=false;
+            try{
+                $pinned=telegramRequest($cfg,'pinChatMessage',$group+['message_id'=>$sent['message_id'],'disable_notification'=>true])===true;
+            }catch(Throwable $e){}
+            $status.=$pinned?' Сообщение закреплено.':' У бота не получилось закрепить сообщение. Закрепить его может администратор группы.';
+        }
+        return ['text'=>'Права администратора и пароль сайта проверены. Данные отправлены '.$status];
     }finally{fclose($lock);}
 }

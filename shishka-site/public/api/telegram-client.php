@@ -22,7 +22,7 @@ function bookingTelegramConfig():?array{
 }
 
 function telegramRequest(array $config,string $method,array $params=[]){
-    if(!bookingTelegramValid($config)||!in_array($method,['getMe','getChat','sendMessage','editMessageText','answerCallbackQuery','getChatAdministrators','getChatMemberCount','setMyDescription','setMyShortDescription','setMyCommands','setWebhook','getWebhookInfo'],true))throw new InvalidArgumentException();
+    if(!bookingTelegramValid($config)||!in_array($method,['getMe','getChat','sendMessage','editMessageText','answerCallbackQuery','getChatAdministrators','getChatMember','pinChatMessage','getChatMemberCount','setMyDescription','setMyShortDescription','setMyCommands','setWebhook','getWebhookInfo'],true))throw new InvalidArgumentException();
     // Never log a request URL, response body, exception or trace containing bot credentials.
     $endpoint='https://api.telegram.org/bot'.$config['token'].'/'.$method;
     $response=remoteJson($endpoint,$params?:null);
