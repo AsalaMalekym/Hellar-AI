@@ -50,8 +50,8 @@ try{
   <?php if($newYear): ?><script src="winter.js?v=2027" defer></script><?php endif; ?>
   <script src="menu.js?v=retail2" defer></script>
   <link rel="stylesheet" href="metrics-choice.css?v=stats1">
-  <link rel="stylesheet" href="gallery.css?v=dec26">
-  <script defer src="gallery.js?v=dec26"></script>
+  <link rel="stylesheet" href="gallery.css?v=dec26b">
+  <script defer src="gallery.js?v=dec26b"></script>
 </head>
 <body id="top">
   <a class="skip" href="#menu">Перейти к меню</a>
@@ -65,7 +65,7 @@ try{
   <main>
     <section class="hero" aria-labelledby="title">
       <picture class="hero-photo venue-photo">
-        <img src="media/rooms/55.webp" alt="" fetchpriority="high" width="1536" height="1152">
+        <img src="media/rooms/55.webp?v=2" alt="" fetchpriority="high" width="1536" height="1152">
       </picture>
       <div class="frame hero-inner">
         <div class="hero-copy">
@@ -115,8 +115,8 @@ try{
     </section>
     <section id="lounge" class="lounge" aria-labelledby="lounge-heading"><div class="frame lounge-pair">
       <div class="room" data-gallery role="group" aria-labelledby="lounge-heading">
-        <a class="room-open" href="media/rooms/67.webp">
-          <img src="media/rooms/67.webp" loading="lazy" decoding="async" width="1536" height="1152" alt="Столик у камина и диван под кирпичным сводом" draggable="false">
+        <a class="room-open" href="media/rooms/67.webp?v=2">
+          <img src="media/rooms/67.webp?v=2" loading="lazy" decoding="async" width="1536" height="1152" alt="Столик у камина и диван под кирпичным сводом" draggable="false">
           <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></span>
         </a>
         <div class="room-controls" hidden>

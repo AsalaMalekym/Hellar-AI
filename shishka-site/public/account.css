@@ -60,7 +60,7 @@ html[data-theme=light] .account-page{--soft:#f3ece2;--field:#fcfaf6;--accent:#d8
 .account-tabs{margin-top:27px}
 .account-tabs a{min-height:50px}
 .visit-banner{isolation:isolate;position:relative;overflow:hidden;padding:clamp(26px,4.2vw,55px);border:1px solid #684b31;border-radius:18px;color:#fff4e7;background:#120d09}
-.visit-banner:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#100904eb,transparent 82%),url(media/rooms/67.webp) 70% 50%/cover}
+.visit-banner:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#100904eb,transparent 82%),url(media/rooms/77.webp?v=2) 70% 56%/cover}
 [dir=rtl] .visit-banner:before{transform:scaleX(-1)}
 .visit-banner p{color:#eed1aa;font-size:.95rem}
 .visit-banner h2{margin:9px 0 25px;font-size:clamp(3rem,6vw,4.5rem)}

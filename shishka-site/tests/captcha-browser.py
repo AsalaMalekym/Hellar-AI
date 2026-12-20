@@ -92,11 +92,11 @@ def check_browser(site, mailbox):
         festive="2026-12-01" <= local < "2027-01-01 06:00"
         # The real lounge photograph replaces the seasonal illustration.
         cover = shown(".hero-photo img")
-        assert cover.get_attribute("src").endswith("/media/rooms/55.webp")
+        assert cover.get_attribute("src").endswith("/media/rooms/55.webp?v=2")
         assert cover.get_property("naturalWidth") == 1536
         assert not driver.find_elements(By.CSS_SELECTOR, ".hero .winter-scene")
         assert shown(".room[data-gallery] [data-step='1']").is_enabled()
-        assert shown(".room[data-gallery] .room-controls span").text == "1 / 12"
+        assert shown(".room[data-gallery] .room-controls span").text == "1 / 4"
         if festive:
             assert shown(".new-year").get_attribute("aria-haspopup")=="dialog"
             assert [t.get_attribute("datetime") for t in driver.find_elements(By.CSS_SELECTOR,".night-range time")]==[
