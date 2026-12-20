@@ -2,6 +2,12 @@
 declare(strict_types=1);
 if(!defined('SHISHKA_API')){http_response_code(404);exit;}
 
+// Files are deployed individually. Keep the existing mail path available throughout.
+if(is_file(__DIR__.'/booking-telegram.php') && is_file(__DIR__.'/telegram-client.php')){
+    try{require_once __DIR__.'/booking-telegram.php';}
+    catch(Throwable $e){error_log('Booking Telegram unavailable');}
+}
+
 // Called inside the reservation transaction. A rollback also removes the message.
 function queueBookingMail($id,$event,$row=null){
     if(!$row)$row=bookingMailDetails($id);
@@ -15,11 +21,16 @@ function queueBookingMail($id,$event,$row=null){
     $lines[]="\nБронирования на эту дату";
     $lines[]='https://shishka.shop/account.html?date='.$when->format('Y-m-d').'#admin';
     query('INSERT INTO booking_mail(subject,body,created) VALUES(?,?,?)',[$subject,implode("\n",$lines),time()]);
+    if(function_exists('queueBookingTelegram')){
+        try{queueBookingTelegram($event,$when,$row);}
+        catch(Throwable $e){error_log('Booking Telegram enqueue failed');}
+    }
     if(PHP_SAPI==='cli')return;
     register_shutdown_function(static function(){
         if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
         if(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
         try{deliverBookingMail();}catch(Throwable $e){error_log('Booking notification deferred');}
+        if(function_exists('deliverBookingTelegram'))deliverBookingTelegram();
     });
 }
 function bookingMailDetails($id){

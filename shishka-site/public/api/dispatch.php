@@ -26,7 +26,9 @@ try{
         }catch(Throwable $e){error_log('Retail import unavailable');}
         updateStockAlerts();$result=dispatchReminders();
         $offered=dispatchWaitlist();
-        if(deliverBookingMail()===false||$result['errors']||$offered['errors']){http_response_code(503);exit;}
+        try{$mail=deliverBookingMail();}
+        finally{if(function_exists('deliverBookingTelegram'))deliverBookingTelegram();}
+        if($mail===false||$result['errors']||$offered['errors']){http_response_code(503);exit;}
         query("INSERT INTO venue_settings VALUES('last_tick',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",[$auth['digest']]);
     }
     http_response_code(204);
