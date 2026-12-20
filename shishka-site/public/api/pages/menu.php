@@ -6,6 +6,16 @@ $week=weeklyHours();
 $daily=count(array_filter($week,static function($day)use($week){return $day!==$week[0];}))===0;
 $now=venueNow();
 $shift=$week[(int)$now->format('N')-1];
+$stamp=$now->format('Y-m-d H:i');
+$winter=$stamp>='2026-12-01' && $stamp<'2027-03-01';
+// Serve the ordinary schedule if the host is still installing the matching visit rules.
+$newYear=$winter && defined('NEW_YEAR_END') && $stamp<NEW_YEAR_END && isset($week[3]);
+$night=$newYear && $stamp>=substr(NEW_YEAR_START,0,10);
+$hoursLabel=$daily && !$newYear?'Ежедневно':'Сегодня';
+if($night){
+    $hoursLabel='31 декабря';
+    $shift=[substr(NEW_YEAR_START,11),substr(NEW_YEAR_END,11)];
+}
 $preview=null;
 try{
     require_once __DIR__.'/../bookings.php';
@@ -24,6 +34,7 @@ try{
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=tables1">
   <link rel="stylesheet" href="floor.css?v=lounge1">
+  <?php if($winter): ?><link rel="stylesheet" href="winter.css?v=2027"><?php endif; ?>
   <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=contact1"></script>
   <?php
   $retail=[];$retailAsOf=null;
@@ -34,6 +45,7 @@ try{
   <meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
 <script src="floor.js?v=tables1" defer></script>
+  <?php if($newYear): ?><script src="winter.js?v=2027" defer></script><?php endif; ?>
   <script src="menu.js?v=retail1" defer></script>
   <link rel="stylesheet" href="metrics-choice.css?v=stats1">
 </head>
@@ -51,17 +63,34 @@ try{
       <picture class="hero-photo">
         <img src="media/shishka-lounge.webp" alt="" fetchpriority="high" width="1859" height="846">
       </picture>
+      <?php if($winter): ?>
+      <div class="winter-scene" aria-hidden="true">
+        <?php if($stamp<'2027-01-15'): ?><img src="media/winter-fir.webp?v=2027" alt="" width="960" height="640"><?php endif; ?>
+      </div>
+      <?php endif; ?>
       <div class="frame hero-inner">
         <div class="hero-copy">
           <p class="overline"><span></span>Кальянная в Рязани</p>
           <h1 id="title">Шишка</h1>
+          <?php if($newYear): ?>
+          <a class="new-year" href="#booking" aria-haspopup="dialog">
+            <span class="night-heading">Работаем в новогоднюю ночь</span>
+            <span class="night-range" dir="ltr">
+              <time datetime="<?= str_replace(' ','T',NEW_YEAR_START) ?>+03:00"><span>31 декабря</span> <b>18:00</b></time>
+              <i data-icon="arrow" aria-hidden="true"></i>
+              <time datetime="<?= str_replace(' ','T',NEW_YEAR_END) ?>+03:00"><span>1 января</span> <b>06:00</b></time>
+            </span>
+            <span class="sr">План зала</span>
+          </a>
+          <?php else: ?>
           <p class="intro">Кальяны и чай под кирпичными сводами<br class="wide-only"> в центре Рязани.</p>
+          <?php endif; ?>
           <div class="hero-actions"><a class="button gold" href="#booking" data-open-floor><i data-icon="calendar"></i>Забронировать столик</a><a class="button outline" href="#menu"><i data-icon="menu"></i>Смотреть меню</a></div>
           <a class="table-preview" href="#booking" data-open-floor data-preview="<?= htmlspecialchars(json_encode($preview),ENT_QUOTES) ?>" aria-haspopup="dialog">
             <i data-icon="clock" aria-hidden="true"></i><time hidden></time><strong>План зала</strong><i data-icon="arrow" aria-hidden="true"></i>
           </a>
         </div>
-        <div class="hero-meta"><a class="address-link" href="#contacts"><i data-icon="pin"></i>Краснорядская ул., 5</a><span class="meta-rule"></span><p class="hero-hours"><span><?= $daily?'Ежедневно':'Сегодня' ?></span> · <?php if($shift): ?><bdi dir="ltr"><time><?= htmlspecialchars($shift[0]) ?></time>–<time><?= htmlspecialchars($shift[1]) ?></time></bdi><?php else: ?><span>Выходной</span><?php endif; ?></p><span class="meta-rule"></span><a href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener" class="rating" aria-label="Рейтинг 5,0, читать отзывы в Яндекс Картах"><img src="media/yandex-maps.png" alt="" width="22" height="22"><strong>5,0</strong><span class="star" aria-hidden="true">★</span><span>Яндекс Карты</span></a></div>
+        <div class="hero-meta"><a class="address-link" href="#contacts"><i data-icon="pin"></i>Краснорядская ул., 5</a><span class="meta-rule"></span><p class="hero-hours"><span><?= $hoursLabel ?></span> · <?php if($shift): ?><bdi dir="ltr"><time><?= htmlspecialchars($shift[0]) ?></time>–<time><?= htmlspecialchars($shift[1]) ?></time></bdi><?php else: ?><span>Выходной</span><?php endif; ?></p><span class="meta-rule"></span><a href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener" class="rating" aria-label="Рейтинг 5,0, читать отзывы в Яндекс Картах"><img src="media/yandex-maps.png" alt="" width="22" height="22"><strong>5,0</strong><span class="star" aria-hidden="true">★</span><span>Яндекс Карты</span></a></div>
       </div>
     </section>
     <section class="catalog frame" id="menu" aria-labelledby="menu-heading">
@@ -92,6 +121,11 @@ try{
     <section class="contacts frame" id="contacts" aria-labelledby="contact-heading">
       <div><p class="eyebrow">Рязань</p><h2 id="contact-heading">Как нас найти</h2><address>Краснорядская улица, 5<span>Цокольный этаж</span></address>
         <a class="contact-phone" href="<?= $venueDial ?>" dir="ltr"><?= $venuePhone ?></a>
+        <?php if($newYear): ?>
+        <p class="night-contact"><strong>Работаем в новогоднюю ночь</strong>
+          <bdi dir="ltr"><span>31 декабря</span> 18:00 — <span>1 января</span> 06:00</bdi>
+        </p>
+        <?php endif; ?>
         <div class="contact-actions"><button class="button gold" type="button" data-route><i data-icon="route"></i>Как доехать</button><a class="textlink" href="https://yandex.ru/maps/org/shishka/66031292933/reviews/" target="_blank" rel="noopener">Отзывы в Яндекс Картах</a></div>
       </div>
       <div class="map"><iframe title="Кальян-бар «Шишка» на Яндекс Картах" src="https://yandex.ru/map-widget/v1/?ll=39.736767%2C54.628363&amp;z=17&amp;mode=search&amp;oid=66031292933&amp;ol=biz&amp;lang=ru_RU" loading="lazy" allowfullscreen></iframe><a href="https://yandex.ru/maps/org/shishka/66031292933/" target="_blank" rel="noopener">Открыть карту отдельно</a></div>

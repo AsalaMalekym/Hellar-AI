@@ -11,6 +11,20 @@ require __DIR__.'/traffic.php';
 require __DIR__.'/retail-host.php';
 $now=venueNow();$date=$now->modify('+2 days')->format('Y-m-d');$u=['id'=>'fixture'];
 assert(weeklyHours()===array_fill(0,7,['11:00','23:00']));
+assert(!duringHours('2026-12-31 17:59','2026-12-31 18:01'));
+assert(duringHours('2026-12-31 18:00','2027-01-01 06:00'));
+assert(!duringHours('2027-01-01 06:00','2027-01-01 06:01'));
+assert(visitPeriod(['date'=>'2026-12-31','from'=>'23:30'])===['2026-12-31 23:30','2027-01-01 01:30']);
+assert(visitPeriod(['date'=>'2027-01-01','from'=>'05:30'])===['2027-01-01 05:30','2027-01-01 06:00']);
+$eve=parseDate('2026-12-31');
+assert(nextVisitSlot($eve->setTime(17,30))===['date'=>'2026-12-31','from'=>'18:00']);
+assert(nextVisitSlot($eve->setTime(23,50))===['date'=>'2027-01-01','from'=>'00:00']);
+assert(nextVisitSlot(parseDate('2027-01-01')->setTime(5,45))===['date'=>'2027-01-01','from'=>'11:00']);
+assert(duringHours('2027-01-01 11:00','2027-01-01 23:00'));
+assert(duringHours('2027-01-07 11:00','2027-01-07 23:00'));
+assert(openingWindows(array_fill(0,7,null),'2026-12-31 18:00','2027-01-01 06:00')===[]);
+// The ordinary schedule tests need two consecutive regular days.
+if($date==='2026-12-30'||$date==='2026-12-31')$date='2027-01-02';
 assert(duringHours($date.' 11:00',$date.' 23:00'));
 assert(!duringHours($date.' 10:59',$date.' 11:10'));
 assert(!duringHours($date.' 22:30',$date.' 23:01'));
@@ -82,7 +96,9 @@ changeVisitStatus(['id'=>$b['id'],'status'=>'arrived']);changeVisitStatus(['id'=
 assert(dispatchWaitlist('fireplace')===['sent'=>1,'errors'=>0]);assert(dispatchWaitlist('fireplace')['sent']===0);
 assert(!myWaitlist($guest));
 assert(!occupiedPeriods($now->format('Y-m-d H:i'),$now->modify('+1 hour')->format('Y-m-d H:i')));
-saveHours(['week'=>array_fill(0,7,['00:00','00:00'])]);
+// Keep the rolling 24-hour fixture contiguous with the holiday shift on either side.
+$boundary=$now->format('Y-m-d H:i')<NEW_YEAR_START?substr(NEW_YEAR_START,11):substr(NEW_YEAR_END,11);
+saveHours(['week'=>array_fill(0,7,[$boundary,$boundary])]);
 $walk=seatWalkIn(['requestId'=>bin2hex(random_bytes(16)),'table'=>'trio','guests'=>2,'until'=>$now->modify('+40 minutes')->format('Y-m-d H:i')]);
 $wanted=$now->modify('+5 minutes');
 joinWaitlist(['table'=>'trio','guests'=>2,'date'=>$wanted->format('Y-m-d'),'from'=>$wanted->format('H:i'),'to'=>$wanted->modify('+15 minutes')->format('H:i')],$guest);

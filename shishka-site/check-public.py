@@ -2,7 +2,9 @@
 import html
 import json
 import re
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -51,6 +53,31 @@ def main():
             assert b'id="metrics-settings"'  in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
             if not path:
                 print("Published guest menu counter:",counter[1].decode() or "disabled by administrator")
+                now=datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M")
+                if "2026-12-01" <= now < "2027-03-01":
+                    assert b'winter.css?v=2027' in body
+                    assets=["winter.css","media/crystal.svg"]
+                    if now < "2027-01-15":
+                        assert b'media/winter-fir.webp?v=2027' in body
+                        assets.append("media/winter-fir.webp")
+                    if now < "2027-01-01 06:00":
+                        status,info,_=read("api/index.php?action=hours")
+                        assert status==200
+                        if json.loads(info)["week"][3] is not None:
+                            assert b'winter.js?v=2027' in body and b'class="new-year"' in body
+                            assert b'2026-12-31T18:00+03:00' in body and b'2027-01-01T06:00+03:00' in body
+                            assert body.count("Работаем в новогоднюю ночь".encode())==2
+                            assets.append("winter.js")
+                            for day,at,expected in [("2026-12-31","17:59",False),("2027-01-01","00:30",True)]:
+                                status,plan,_=read(f"api/index.php?action=floor&date={day}&from={at}")
+                                assert status==200 and json.loads(plan)["withinHours"] is expected
+                            print("Verified New Year hours on the menu and guest floor plan.")
+                    for asset in assets:
+                        status,content,_=read(asset+"?v=2027")
+                        assert status==200 and content==(root/asset).read_bytes(),asset
+                    print("Verified winter assets on the public site.")
+                if now >= "2027-01-01 06:00":
+                    assert b'class="new-year"' not in body and b'class="night-contact"' not in body
         assert "frame-ancestors 'none'" in headers.get("Content-Security-Policy","")
     assert read("captcha.js?v=3")[0]==200
     status,body,_=read("api/index.php?action=state")

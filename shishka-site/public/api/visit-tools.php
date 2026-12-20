@@ -2,6 +2,10 @@
 declare(strict_types=1);
 if(!defined('SHISHKA_API')){http_response_code(404);exit;}
 
+// One Moscow service night. Keep the saved weekly schedule and explicit closures intact.
+const NEW_YEAR_START='2026-12-31 18:00';
+const NEW_YEAR_END='2027-01-01 06:00';
+
 function venueNow(){return new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow'));}
 function weeklyHours(){
     $row=one("SELECT v FROM venue_settings WHERE k='hours'");
@@ -25,9 +29,13 @@ function openingWindows($week,$start,$end){
     $origin=parseDate(substr($start,0,10))->modify('-1 day');
     for($date=$origin;$date->format('Y-m-d')<=substr($end,0,10);$date=$date->modify('+1 day')){
         $shift=$week[(int)$date->format('N')-1];if($shift===null)continue;
-        [$open,$close]=$shift;
-        $a=$date->format('Y-m-d').' '.$open;
-        $b=($close<=$open?$date->modify('+1 day'):$date)->format('Y-m-d').' '.$close;
+        if($date->format('Y-m-d')===substr(NEW_YEAR_START,0,10)){
+            $a=NEW_YEAR_START;$b=NEW_YEAR_END;
+        }else{
+            [$open,$close]=$shift;
+            $a=$date->format('Y-m-d').' '.$open;
+            $b=($close<=$open?$date->modify('+1 day'):$date)->format('Y-m-d').' '.$close;
+        }
         $last=count($windows)-1;
         if($last>=0 && $windows[$last][1]>=$a)$windows[$last][1]=max($windows[$last][1],$b);
         else $windows[]=[$a,$b];

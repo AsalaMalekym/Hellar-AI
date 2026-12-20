@@ -86,6 +86,23 @@ def check_browser(site, mailbox):
         assert len(driver.find_elements(By.CSS_SELECTOR,'#floor-places [data-state="free"]'))==8
         click("#floor-close")
         shown(".table-preview time")
+        local=datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M")
+        festive="2026-12-01" <= local < "2027-01-01 06:00"
+        if festive:
+            assert shown(".new-year").get_attribute("aria-haspopup")=="dialog"
+            assert [t.get_attribute("datetime") for t in driver.find_elements(By.CSS_SELECTOR,".night-range time")]==[
+                "2026-12-31T18:00+03:00","2027-01-01T06:00+03:00"]
+            assert shown(".winter-scene img").get_property("naturalWidth")>0
+            assert "31 декабря 18:00 — 1 января 06:00" in shown(".night-contact").text
+            if local < "2026-12-31 18:00":
+                click(".new-year")
+                shown('#floor-places [data-state="free"]')
+                assert shown("#floor-date").get_attribute("value")=="2026-12-31"
+                assert shown("#floor-from").get_attribute("value")=="18:00"
+                assert driver.execute_script("return window.hallOpens") == 2
+                click("#floor-close")
+        else:
+            assert not driver.find_elements(By.CSS_SELECTOR,".new-year,.night-contact")
         driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride",{})
         print("Verified table preview, guest plan and mobile widths 360 and 390.")
         driver.get(site+"/#menu")
@@ -93,7 +110,9 @@ def check_browser(site, mailbox):
         shown("#tariffs .tariff")
         assert len(driver.find_elements(By.CSS_SELECTOR, "#tariffs .tariff"))==5
         assert [re.sub(r"\D","",x.text) for x in driver.find_elements(By.CSS_SELECTOR,".tariff bdi")]==["1000","1200","1600","1800","2000"]
-        assert shown(".hero-hours").text == "Ежедневно · 11:00–23:00"
+        hours="Сегодня · 11:00–23:00" if festive else "Ежедневно · 11:00–23:00"
+        if festive and local >= "2026-12-31": hours="31 декабря · 18:00–06:00"
+        assert shown(".hero-hours").text == hours
         for selector in (".tariff", ".tile"):
             card=shown(selector)
             name=card.find_element(By.CSS_SELECTOR,".card-name").text
@@ -202,7 +221,9 @@ def check_browser(site, mailbox):
         database=mailbox.parent/"private"/"account.sqlite"
         with sqlite3.connect(database) as db:
             db.execute("INSERT INTO bookings VALUES(?,?,?,?,?,?)",("a"*32,"Камин","fireplace",start,end,""))
-            db.execute("INSERT INTO venue_settings(k,v) VALUES('hours',?)",('['+','.join(['["00:00","00:00"]']*7)+']',))
+            # Keep the isolated walk-in fixture open on both sides of the special shift.
+            boundary="18:00" if now.strftime("%Y-%m-%d %H:%M") < "2026-12-31 18:00" else "06:00"
+            db.execute("INSERT INTO venue_settings(k,v) VALUES('hours',?)",(json.dumps([[boundary,boundary]]*7),))
         params=urlencode(dict(table="fireplace",start=start,end=end,guests=2))
         driver.get(site+"/#booking?"+params)
         click("#wait-toggle")

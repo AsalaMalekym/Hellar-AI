@@ -1,0 +1,88 @@
+/* The room stays visible behind the fir. Keep every decorative layer out of hit testing. */
+.winter-scene{position:absolute;inset:0;pointer-events:none;user-select:none;overflow:hidden}
+.winter-scene img{
+  position:absolute;inset-block-start:0;inset-inline-end:0;
+  width:clamp(300px,39vw,780px);height:auto;filter:drop-shadow(0 6px 9px #0f050662)
+}
+[dir=rtl] .winter-scene img{transform:scaleX(-1)}
+.hero-photo img{object-position:86% 47%}
+.hero:after{
+  background:linear-gradient(90deg,#0e0606e6,#13090778 37%,#06080420 70%),
+    linear-gradient(0deg,#0d0906f2,transparent 37%)
+}
+.winter-scene:before,.winter-scene:after{
+  content:"";position:absolute;inset:-65px -20px;opacity:.72;
+  background:
+    radial-gradient(circle at 8% 17%,#fff7e2 1px,transparent 2.2px),
+    radial-gradient(circle at 21% 73%,#ffe4b9 1.1px,transparent 2px),
+    radial-gradient(circle at 38% 38%,#fff9 1.3px,transparent 2.6px),
+    radial-gradient(circle at 57% 91%,#fff9e6 .8px,transparent 1.6px),
+    radial-gradient(circle at 71% 21%,#fff9 1.1px,transparent 2.4px),
+    radial-gradient(circle at 83% 56%,#fffde1 1px,transparent 1.7px),
+    radial-gradient(circle at 97% 83%,#fff8 1.4px,transparent 3px);
+  background-size:326px 265px;
+  mask-image:linear-gradient(#000 0%,#000b 57%,transparent 93%)
+}
+.winter-scene:after{background-size:475px 381px;background-position:46px 57px;opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+  .winter-scene:before{animation:snowfall 4.8s ease-out both}
+  .winter-scene:after{animation:snowfall 4s ease-out both}
+  @keyframes snowfall{from{transform:translate(-15px,-56px)}to{transform:none}}
+}
+.hero-copy{text-shadow:0 2px 14px #12030080}
+.hero-actions,.new-year{text-shadow:none}
+.new-year{
+  display:block;position:relative;width:min(100%,447px);isolation:isolate;
+  border:1px solid #e8ba74a1;border-radius:12px;padding:14px 23px 15px;
+  background:radial-gradient(ellipse at 50% 120%,#85322075,transparent 70%),
+    linear-gradient(105deg,#250e0eee,#4f1b18ee 50%,#250d0df2);
+  box-shadow:inset 0 0 28px #1708056e,0 6px 28px #08050135;
+  color:#fff6e8;text-align:center
+}
+.new-year:before{content:"";position:absolute;inset:4px;border:1px solid #facc8238;border-radius:8px;pointer-events:none}
+.new-year:hover,.new-year:focus-visible{border-color:#ffda8b;background-color:#ae5434}
+.night-heading{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  font:600 .79rem/1.35 Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase;
+  color:#ffda98;text-wrap:balance
+}
+.night-heading:before,.night-heading:after{content:"✦";font-size:1.04rem;line-height:1;text-shadow:0 0 9px #f6b957b5}
+.night-range{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:8px}
+.night-range time{display:flex;flex-direction:column;align-items:center;line-height:1.35;font-size:1rem}
+.night-range b{font:500 3.25rem/.94 var(--display);letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums}
+.night-range i{color:#f3c580;width:34px;height:34px}
+.night-range svg{stroke-width:1}
+.night-contact{margin-top:12px;font-size:1rem;line-height:1.6}
+.night-contact strong{display:block;color:var(--gold)}
+.night-contact bdi{font-variant-numeric:tabular-nums}
+.hero-actions{margin-top:19px}
+#menu-heading:after,#lounge-heading:after{
+  content:"";display:inline-block;width:.52em;height:.52em;vertical-align:middle;
+  margin-inline-start:.26em;background:currentColor;color:var(--gold);
+  mask:url("media/crystal.svg?v=2027") no-repeat center/contain
+}
+@media(max-width:980px){
+  .winter-scene img{width:36vw}
+  .hero:after{background:linear-gradient(90deg,#0d0505e8,transparent 87%),linear-gradient(0deg,#100b07f0,transparent 31%)}
+  .new-year{padding-inline:13px}
+}
+@media(max-width:740px){
+  .hero-photo img{object-position:100% 10%}
+  .winter-scene img{width:min(81vw,530px)}
+  .winter-scene{height:clamp(320px,86vw,560px)}
+  .hero:after{background:linear-gradient(0deg,#0d0906 3%,#0d0906 36%,#0d0906bd 54%,#0d090621 80%,transparent)}
+  .hero-inner{padding-top:clamp(160px,47vw,295px)}
+  .hero h1{margin-block:4px 14px}
+  .hero-actions{margin-top:16px}
+  .new-year{padding:13px 10px 14px}
+  .night-heading{font-size:.72rem;letter-spacing:.085em;gap:8px}
+  .night-range{margin-top:7px}
+  .night-range time{font-size:.92rem}
+  .night-range b{font-size:2.8rem}
+  .night-range i{height:26px;width:26px}
+}
+@media(max-width:380px){
+  .overline{font-size:.65rem;letter-spacing:.15em}
+  .night-heading{letter-spacing:.04em;font-size:.68rem}
+  .night-range b{font-size:2.6rem}
+}
