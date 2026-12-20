@@ -52,13 +52,14 @@ trait RetailSource {
         $online=$this->retailPageSet($point,$price,true);
         $keys=array_column($online,'price','key');
         $full=array_column($all,'price','key');
-        if(array_diff_key($keys,$full)||!$all)reject('retail-empty');
+        // A failed availability read must never clear the previous stop list.
+        if(!$all||!$online||array_diff_key($keys,$full))reject('retail-empty');
+        if(count($keys)!==count($online)||count($full)!==count($all))reject('stock-format');
         foreach($all as &$item){
             $item['verify']=$verify;
             $key=$item['key'];
-            if(isset($keys[$key])&&$item['price']!==$keys[$key])reject('stock-format');
-            // No inference from a missing SKU in a warehouse or a completely empty response.
-            $item['stopped']=$online&&!array_key_exists($key,$keys);
+            $item['stopped']=!array_key_exists($key,$keys);
+            if(!$item['stopped']&&$item['price']!==$keys[$key])reject('stock-format');
         }
         return $all;
     }

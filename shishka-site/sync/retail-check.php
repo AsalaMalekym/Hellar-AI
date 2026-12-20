@@ -30,3 +30,23 @@ $characteristics=new SabyStockSource('','fixture',static function($url){
 });
 $rows=$characteristics->retailList();
 if($rows[0]['variant']||$rows[0]['noFlag']||!$rows[1]['variant'])exit(1);
+
+// A bad second response must not make stopped items appear available.
+foreach(['empty'=>'retail-empty','duplicate'=>'stock-format','missing-price'=>'stock-format','duplicate-full'=>'stock-format'] as $fault=>$expected){
+    $broken=new SabyStockSource('','fixture',static function($url)use($fault){
+        if(strpos($url,'point/list?')!==false)return ['salesPoints'=>[['id'=>1,'defaultPriceList'=>7]]];
+        parse_str(parse_url($url,PHP_URL_QUERY),$q);
+        $item=['name'=>'Чай','id'=>2,'cost'=>310];
+        $items=[$item];
+        if($q['noStopList']==='true'){
+            if($fault==='empty')$items=[];
+            if($fault==='duplicate')$items[]=$item;
+            if($fault==='missing-price')unset($items[0]['cost']);
+        }elseif($fault==='duplicate-full'){
+            $items[]=$item;
+        }
+        return ['nomenclatures'=>$items,'outcome'=>['hasMore'=>false]];
+    });
+    try{$broken->retailList();exit(1);}
+    catch(ApiException $e){if($e->getMessage()!==$expected)exit(1);}
+}
