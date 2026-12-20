@@ -9,15 +9,17 @@ function bookingTelegramTable(){
         created INTEGER NOT NULL,retry_at INTEGER NOT NULL DEFAULT 0)');
 }
 
-// Only fixed room names may leave the site. Admin-entered labels can contain contact details.
+// Only use a known table label. Free-form labels and notes can contain contact details.
 function queueBookingTelegram(string $event,DateTimeImmutable $when,array $row){
     if(!empty($row['walk_in']) || !bookingTelegramConfig())return;
     $table=roomLayout()[bookingTableKey($row['label'])]['label']??'уточнить в админке';
     $guests=empty($row['guests'])?'не указано':(int)$row['guests'];
+    $icon=['Новая бронь'=>'🟢','Бронь изменена'=>'🟡','Бронь отменена'=>'🔴'][$event]??'🔔';
     $body=implode("\n",[
-        $event,
+        $icon.' '.$event,
         $when->format('d.m.Y · H:i').' МСК',
         'Стол — '.$table.' · Гостей — '.$guests,
+        bookingGuestLogin($row),
         'https://shishka.shop/account.html?date='.$when->format('Y-m-d').'#admin'
     ]);
     bookingTelegramTable();

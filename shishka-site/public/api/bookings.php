@@ -42,7 +42,9 @@ function visitPeriod($p) {
     return [$start,$finish]; // duringHours rejects closed times, suggestions can still offer another day.
 }
 function bookingRows($start,$end) {
-    return query('SELECT b.id,b.label,b.start_at,b.end_at,b.note,d.guests,u.name AS guest_name,u.login AS email,coalesce(s.status,\'booked\') AS status,coalesce(s.confirmed,0) AS confirmed,s.ended_at,EXISTS(SELECT 1 FROM walk_ins w WHERE w.booking=b.id) AS walk_in
+    return query('SELECT b.id,b.label,b.start_at,b.end_at,b.note,d.guests,u.name AS guest_name,
+        CASE WHEN u.login NOT LIKE \'tg:%\' THEN u.login END AS email,
+        coalesce(s.status,\'booked\') AS status,coalesce(s.confirmed,0) AS confirmed,s.ended_at,EXISTS(SELECT 1 FROM walk_ins w WHERE w.booking=b.id) AS walk_in
         FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id LEFT JOIN users u ON u.id=d.owner LEFT JOIN visit_state s ON s.booking=b.id
         WHERE b.start_at<? AND b.end_at>? ORDER BY b.start_at,b.label',[$end,$start])->fetchAll();
 }
@@ -101,7 +103,7 @@ function saveBooking($p,$visitor=null) {
         $requestId=value($p,'requestId',40);
         if (!preg_match('/^[a-f0-9]{32}$/D',$requestId)) reject('invalid');
     }
-    $remind=$visitor&&($p['remind']??false)===true?1:0;
+    $remind=$visitor&&strpos($visitor['id'],'tg:')!==0&&($p['remind']??false)===true?1:0;
     return transaction(function()use($start,$end,$key,$table,$label,$note,$id,$visitor,$guests,$requestId,$remind) {
         if ($visitor) {
             $prior=one('SELECT b.id,b.label,b.start_at,b.end_at,d.guests FROM booking_details d JOIN bookings b ON b.id=d.booking_id WHERE d.owner=? AND d.request_id=?',[$visitor['id'],$requestId]);
@@ -112,6 +114,14 @@ function saveBooking($p,$visitor=null) {
             $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d H:i');
             if ($start<$now) reject('past',409);
             if(!duringHours($start,$end))reject('closed',409);
+            // Inside BEGIN IMMEDIATE and after request replay so concurrent confirms cannot exceed the limit.
+            if(strpos($visitor['id'],'tg:')===0){
+                $active=one("SELECT count(*) AS total,max(b.start_at<? AND coalesce(s.ended_at,b.end_at)>?) AS collision
+                    FROM booking_details d JOIN bookings b ON b.id=d.booking_id LEFT JOIN visit_state s ON s.booking=b.id
+                    WHERE d.owner=? AND coalesce(s.ended_at,b.end_at)>? AND coalesce(s.status,'booked') IN ('booked','arrived')",
+                    [$end,$start,$visitor['id'],$now]);
+                if((int)$active['total']>=3 || $active['collision'])reject('tg-limit',409);
+            }
         }
         if (!$visitor && $requestId) {
             $prior=one('SELECT b.label,b.note,b.start_at,b.end_at,d.guests,d.owner FROM bookings b LEFT JOIN booking_details d ON d.booking_id=b.id WHERE b.id=?',[$requestId]);
@@ -155,10 +165,12 @@ function myVisits($user) {
     $rows=query( "SELECT b.id,b.label,b.start_at,d.guests,coalesce(s.confirmed,0) AS confirmed,coalesce(s.status,'booked') AS status FROM bookings b JOIN booking_details d ON d.booking_id=b.id LEFT JOIN visit_state s ON s.booking=b.id WHERE d.owner=? AND b.end_at>? AND coalesce(s.status,'booked') IN ('booked','arrived') ORDER BY b.start_at" ,[$user['id'],$now])->fetchAll();
     return ['bookings'=>$rows,'waitlist'=>myWaitlist($user)];
 }
-function removeBooking($id,$owner=null){
-    $label=transaction(function()use($id,$owner){
+function removeBooking($id,$owner=null,$expected=null){
+    $label=transaction(function()use($id,$owner,$expected){
         $row=bookingMailDetails($id);
         if(!$row)return null;
+        if($expected!==null && ($row['start_at']!==$expected['start_at'] || $row['label']!==$expected['label']
+            || (int)$row['guests']!==(int)$expected['guests'] || $row['start_at']<=venueNow()->format('Y-m-d H:i')))return null;
         $sql='DELETE FROM bookings WHERE id=?';$args=[$id];
         if($owner!==null){
             $sql.=" AND id IN (SELECT booking_id FROM booking_details WHERE owner=?) AND NOT EXISTS(SELECT 1 FROM visit_state WHERE booking=bookings.id AND status<>'booked')";
@@ -169,4 +181,5 @@ function removeBooking($id,$owner=null){
         return $row['label'];
     });
     notifyReleasedPlace($label);
+    return $label!==null;
 }

@@ -20,6 +20,9 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
     $size=static function(){return (int)query('SELECT count(*) FROM booking_telegram')->fetchColumn();};
     assert($size()===0);
     $mailCount=query('SELECT count(*) FROM booking_mail')->fetchColumn();
+    $lastMail=(int)query('SELECT coalesce(max(id),0) FROM booking_mail')->fetchColumn();
+    $previousDnt=$_SERVER['HTTP_DNT']??null;
+    $_SERVER['HTTP_DNT']='1';
     try{
         file_put_contents($file,json_encode($cfg));
         try{
@@ -51,10 +54,56 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
         assert(strpos($received[0],'19.01.2027 · 18:30 МСК')!==false);
         assert(strpos($received[1],'Бронь изменена')!==false && strpos($received[1],'Гостей — 4')!==false);
         assert(strpos($received[2],'Бронь отменена')!==false);
-        assert(!preg_match('/Private|example[.]invalid/',implode('',$received)));
+        foreach($received as $body)assert(strpos($body,'Логин на сайте — guest@example.invalid')!==false);
+        assert(!preg_match('/Private/',implode('',$received)));
+        assert(bookingGuestLogin(['login'=>null,'name'=>'Private'])==='Бронь внесена администратором');
+        assert(bookingGuestLogin(['login'=>'tg:7654321','name'=>'Private'])==='Telegram ID 7654321');
+        assert(bookingGuestLogin(['login'=>'tg:7654321','name'=>'Telegram ID 7654321'])==='Telegram ID 7654321');
+        assert(bookingGuestLogin(['login'=>"a@example.com\nPrivate"])==='Логин не указан');
+
+        // Use the real reservation transaction, including admin edits and a stale cancellation.
+        $actor=['id'=>'tg:7654321'];
+        query("INSERT INTO users(id,login,hash,name,theme,lang,currency) VALUES(?,?,'x','@shishka_test','dark','ru','RUB')",[$actor['id'],$actor['id']]);
+        $date=venueNow()->modify('+30 days')->format('Y-m-d');
+        if($date==='2026-12-31')$date='2027-01-02';
+        $slot=static function($time,$table='tv')use($date){
+            return ['date'=>$date,'from'=>$time,'table'=>$table,'guests'=>2,'requestId'=>bin2hex(random_bytes(16))];
+        };
+        $expectLimit=static function($input)use($actor){
+            try{saveBooking($input,$actor);throw new Exception('Expected tg-limit');}
+            catch(ApiException $e){assert($e->getMessage()==='tg-limit' && $e->getCode()===409);}
+        };
+        $first=$slot('13:00');
+        $booking=saveBooking($first,$actor);
+        $before=bookingRows($date.' 13:00',$date.' 13:30')[0];
+        assert($before['guest_name']==='@shishka_test' && $before['email']===null);
+        $expectLimit($slot('14:30','duo'));
+        saveBooking(['id'=>$booking['id'],'date'=>$date,'from'=>'13:00','label'=>'TV','guests'=>3,'note'=>'Private']);
+        assert(!removeBooking($booking['id'],$actor['id'],$before));
+        $after=bookingRows($date.' 13:00',$date.' 13:30')[0];
+        saveBooking($slot('15:00'),$actor);
+        saveBooking($slot('17:00'),$actor);
+        $expectLimit($slot('19:00'));
+        assert(saveBooking(array_replace($first,['guests'=>3]),$actor)['id']===$booking['id']);
+        assert($size()===4);
+        assert(!removeBooking($booking['id'],'tg:9999999',$after));
+        assert(removeBooking($booking['id'],$actor['id'],$after));
+        assert(!removeBooking($booking['id'],$actor['id'],$after));
+        saveBooking($slot('19:00'),$actor);
+        $received=[];
+        assert(deliverBookingTelegram($send)===6);
+        assert(strpos($received[1],'Бронь изменена')!==false && strpos($received[4],'Бронь отменена')!==false);
+        $latest=one('SELECT body FROM booking_mail ORDER BY id DESC LIMIT 1');
+        foreach(array_merge($received,[$latest['body']]) as $body){
+            assert(strpos($body,'Telegram — @shishka_test')!==false);
+            assert(!preg_match('/Private|tg:|7654321|example[.]invalid/',$body));
+        }
+        query('DELETE FROM bookings WHERE id IN (SELECT booking_id FROM booking_details WHERE owner=?)',[$actor['id']]);
+        query('DELETE FROM users WHERE id=?',[$actor['id']]);
     }finally{
+        if($previousDnt===null)unset($_SERVER['HTTP_DNT']);else $_SERVER['HTTP_DNT']=$previousDnt;
         @unlink($file);
-        query("DELETE FROM booking_mail WHERE subject LIKE '%19.01 в 18:30'");
+        query('DELETE FROM booking_mail WHERE id>?',[$lastMail]);
     }
-    echo "Passed booking notifications, rollback, private data filtering and ordered retries.\n";
+    echo "Passed booking logins, limits, safe cancellation, privacy and ordered retries.\n";
 })();

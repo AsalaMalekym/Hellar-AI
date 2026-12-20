@@ -122,4 +122,6 @@ try{
     $write(3);updateStockAlerts();assert(!stockNotices($u)['alerts']);
     $write(10);updateStockAlerts();$write(9);updateStockAlerts();assert(count(stockNotices($u)['alerts'])===1);
 }finally{@unlink($cache);}
+require __DIR__.'/tg-inbox.php';
+require __DIR__.'/tg-guest.php';
 echo "Passed alternatives, overnight hours, early departure, one-time reminder delivery and per-episode stock notifications.\n";

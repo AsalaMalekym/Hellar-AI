@@ -24,6 +24,12 @@ try{
             require_once __DIR__.'/retail.php';
             retailApply();
         }catch(Throwable $e){error_log('Retail import unavailable');}
+        try{
+            if(is_file(__DIR__.'/tg-config.php')){
+                require_once __DIR__.'/tg-config.php';
+                installGuestBot();
+            }
+        }catch(Throwable $e){error_log('Guest bot setup deferred');}
         updateStockAlerts();$result=dispatchReminders();
         $offered=dispatchWaitlist();
         try{$mail=deliverBookingMail();}

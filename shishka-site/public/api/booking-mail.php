@@ -8,6 +8,17 @@ if(is_file(__DIR__.'/booking-telegram.php') && is_file(__DIR__.'/telegram-client
     catch(Throwable $e){error_log('Booking Telegram unavailable');}
 }
 
+// Only account logins and bot-verified handles belong in staff notifications.
+function bookingGuestLogin(array $row):string{
+    $login=$row['login']??'';
+    if($login==='')return 'Бронь внесена администратором';
+    if(preg_match('/^tg:([1-9][0-9]{0,15})$/D',$login,$id)){
+        $name=$row['name']??'';
+        return preg_match('/^@[A-Za-z0-9_]{1,32}$/D',$name)?'Telegram — '.$name:'Telegram ID '.$id[1];
+    }
+    return filter_var($login,FILTER_VALIDATE_EMAIL)?'Логин на сайте — '.$login:'Логин не указан';
+}
+
 // Called inside the reservation transaction. A rollback also removes the message.
 function queueBookingMail($id,$event,$row=null){
     if(!$row)$row=bookingMailDetails($id);
@@ -16,8 +27,8 @@ function queueBookingMail($id,$event,$row=null){
     $subject=$event.' · Шишка · '.$when->format('d.m в H:i');
     $lines=[$event.' в «Шишке»','Приход — '.$when->format('d.m.Y в H:i').' по Москве','Стол — '.$row['label']];
     if($row['guests'])$lines[]='Гостей — '.$row['guests'];
-    if($row['name'])$lines[]='Гость — '.$row['name'];
-    if($row['login'])$lines[]='Почта гостя — '.$row['login'];
+    if($row['name'] && filter_var($row['login'],FILTER_VALIDATE_EMAIL))$lines[]='Гость — '.$row['name'];
+    $lines[]=bookingGuestLogin($row);
     $lines[]="\nБронирования на эту дату";
     $lines[]='https://shishka.shop/account.html?date='.$when->format('Y-m-d').'#admin';
     query('INSERT INTO booking_mail(subject,body,created) VALUES(?,?,?)',[$subject,implode("\n",$lines),time()]);

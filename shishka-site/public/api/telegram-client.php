@@ -21,13 +21,19 @@ function bookingTelegramConfig():?array{
     return $config;
 }
 
-function bookingTelegramCall(array $config,string $method,array $params):array{
-    if(!bookingTelegramValid($config)||!in_array($method,['getMe','getChat','sendMessage'],true))throw new InvalidArgumentException();
+function telegramRequest(array $config,string $method,array $params=[]){
+    if(!bookingTelegramValid($config)||!in_array($method,['getMe','getChat','sendMessage','editMessageText','answerCallbackQuery','getChatAdministrators','getChatMemberCount','setMyDescription','setMyShortDescription','setMyCommands','setWebhook','getWebhookInfo'],true))throw new InvalidArgumentException();
     // Never log a request URL, response body, exception or trace containing bot credentials.
     $endpoint='https://api.telegram.org/bot'.$config['token'].'/'.$method;
     $response=remoteJson($endpoint,$params?:null);
-    if(($response['ok']??null)!==true||!is_array($response['result']??null))throw new RuntimeException('Delivery not confirmed');
+    if(($response['ok']??null)!==true||!isset($response['result']))throw new RuntimeException('Delivery not confirmed');
     return $response['result'];
+}
+
+function bookingTelegramCall(array $config,string $method,array $params):array{
+    $result=telegramRequest($config,$method,$params);
+    if(!is_array($result))throw new RuntimeException('Unexpected Telegram reply');
+    return $result;
 }
 
 function bookingTelegramPrivateGroup(array $config,array $chat):bool{
