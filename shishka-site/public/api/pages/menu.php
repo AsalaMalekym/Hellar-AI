@@ -67,11 +67,6 @@ try{
       <picture class="hero-photo venue-photo">
         <img src="media/rooms/55.webp" alt="" fetchpriority="high" width="1536" height="1152">
       </picture>
-      <?php if($winter): ?>
-      <div class="winter-scene" aria-hidden="true">
-        <?php if(!empty($holidayLights)): ?><img src="media/winter-fir.webp?v=2027" alt="" width="960" height="640"><?php endif; ?>
-      </div>
-      <?php endif; ?>
       <div class="frame hero-inner">
         <div class="hero-copy">
           <p class="overline"><span></span>Кальянная в Рязани</p>

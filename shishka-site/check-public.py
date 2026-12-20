@@ -44,12 +44,16 @@ def main():
         counter=re.search(rb'<meta name="shishka-traffic" [^>]+data-counter="([0-9]{0,12})"',body)
         assert counter is not None and b'src="https://mc.yandex.ru/' not in body,path
         if path.startswith("account"):
+            assert b'account.css?v=dec26' in body
             assert b'id="stock-apply"' in body and b'stock.js?v=retail2' in body
             assert b'id="stock-manual" hidden' in body and b'AsalaMalekym/Hellar-AI' not in body
             assert not counter[1] and b'id="metrics-settings"' not in body,path
         else:
             assert re.search(rb'<meta name="retail-menu" content="[^"]*" data-as-of="[0-9]{1,12}">',body)
             assert b'menu.js?v=retail2' in body
+            assert b'media/rooms/55.webp' in body and b'media/rooms/67.webp' in body
+            assert b'gallery.js?v=dec26' in body and b'gallery.css?v=dec26' in body
+            assert b'class="winter-scene"' not in body
             assert b'floor.js?v=tables1' in body and b'style.css?v=tables1' in body
             preview=re.search(rb'data-preview="([^"]+)"',body)
             assert preview,path
@@ -61,8 +65,6 @@ def main():
                     assert b'winter.css?v=2027' in body
                     assets=["winter.css","media/crystal.svg"]
                     if lights:
-                        assert b'media/winter-fir.webp?v=2027' in body
-                        assets.append("media/winter-fir.webp")
                         for asset in ("lights.css","media/pine-lights.webp","media/holiday-tree.webp","media/pine-sprig.svg"):
                             status,content,_=read(asset+"?v=1")
                             assert status==200 and content==(root/asset).read_bytes(),asset
@@ -109,10 +111,11 @@ def main():
             assert key in allowed and len(row)==2 and type(row[0]) is int and type(row[1]) is bool
     print("Verified public menu refresh fields.")
     stats=("account.js","floor.js","analysis-panel.css","analysis-panel.js","traffic.js","metrics-choice.css","gate-page.js")
-    for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
+    for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","gallery.js","gallery.css"):
         version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
         if path=="menu.js":version="retail2"
         if path=="stock.js":version="retail2"
+        if path in ("account.css","gallery.css","gallery.js"):version="dec26"
         if path in ("floor.js","style.css"):version="tables1"
         status,body,_=read(path+"?v="+version)
         assert status==200 and body==(root/path).read_bytes(),path
@@ -122,6 +125,9 @@ def main():
         assert status==200 and body==path.read_bytes(),path
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(photo, sorted((root/"media"/"brands").glob("*.webp"))))
+        rooms = sorted((root/"media"/"rooms").glob("*.webp"))
+        assert len(rooms) == 12
+        list(pool.map(photo, rooms))
     print("Verified published menu scripts and product thumbnails against the release.")
     print("Guests can open the menu and floor directly. Admin data stays restricted.")
 

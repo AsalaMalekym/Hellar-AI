@@ -90,11 +90,17 @@ def check_browser(site, mailbox):
         shown(".table-preview time")
         local=datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M")
         festive="2026-12-01" <= local < "2027-01-01 06:00"
+        # The real lounge photograph replaces the seasonal illustration.
+        cover = shown(".hero-photo img")
+        assert cover.get_attribute("src").endswith("/media/rooms/55.webp")
+        assert cover.get_property("naturalWidth") == 1536
+        assert not driver.find_elements(By.CSS_SELECTOR, ".hero .winter-scene")
+        assert shown(".room[data-gallery] [data-step='1']").is_enabled()
+        assert shown(".room[data-gallery] .room-controls span").text == "1 / 12"
         if festive:
             assert shown(".new-year").get_attribute("aria-haspopup")=="dialog"
             assert [t.get_attribute("datetime") for t in driver.find_elements(By.CSS_SELECTOR,".night-range time")]==[
                 "2026-12-31T18:00+03:00","2027-01-01T06:00+03:00"]
-            assert shown(".winter-scene img").get_property("naturalWidth")>0
             assert "31 декабря 18:00 — 1 января 06:00" in shown(".night-contact").text
             if local < "2026-12-31 18:00":
                 click(".new-year")
