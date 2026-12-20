@@ -35,6 +35,7 @@ try{
   <link rel="stylesheet" href="style.css?v=tables1">
   <link rel="stylesheet" href="floor.css?v=lounge1">
   <?php if($winter): ?><link rel="stylesheet" href="winter.css?v=2027"><?php endif; ?>
+  <?php if(!empty($holidayLights)): ?><link rel="stylesheet" href="lights.css?v=1"><?php endif; ?>
   <script src="visit-languages.js?v=cards1"></script><script src="preferences.js?v=contact1"></script>
   <?php
   $retail=[];$retailAsOf=null;
@@ -65,7 +66,7 @@ try{
       </picture>
       <?php if($winter): ?>
       <div class="winter-scene" aria-hidden="true">
-        <?php if($stamp<'2027-01-15'): ?><img src="media/winter-fir.webp?v=2027" alt="" width="960" height="640"><?php endif; ?>
+        <?php if(!empty($holidayLights)): ?><img src="media/winter-fir.webp?v=2027" alt="" width="960" height="640"><?php endif; ?>
       </div>
       <?php endif; ?>
       <div class="frame hero-inner">

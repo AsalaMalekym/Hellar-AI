@@ -1,0 +1,168 @@
+/* Moscow holiday season. Decorative layers never participate in pointer hit testing. */
+:root{
+  --fir-lights:url("media/pine-lights.webp?v=1");
+  --sprig:url("media/pine-sprig.svg?v=1");
+  --frost:url("media/crystal.svg?v=2027");
+  --pine-glow:radial-gradient(ellipse at 50% 0,#a4753440,transparent 58%),
+              linear-gradient(154deg,#102c24,#17211b 37%,#1d1510 75%);
+  --gilt:#b88748;
+}
+html[data-theme=light]{
+  --pine-glow:linear-gradient(160deg,#e1e9d8,#fffaf0 58%,#f7e7d0);
+  --gilt:#a17541;
+}
+.menu-title::after{
+  height:16px;
+  background:
+    radial-gradient(circle,#fff6c1 1px,#ffc666 1.7px,#da8f3066 3px,transparent 8px) left center/48px 16px repeat-x,
+    radial-gradient(circle,#fbe2a7 1px,#c89644aa 1.6px,transparent 3px) 24px center/48px 16px repeat-x,
+    linear-gradient(90deg,transparent,var(--gilt) 7%,var(--gilt) 84%,transparent) center/100% 1px no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 35px),transparent)
+}
+.menu-card,.brand-card,.room,.map,.routebody{position:relative}
+.menu-card,.brand-card,.room,.map,.route-option,.floor-details{
+  border-color:var(--gilt);
+  box-shadow:inset 0 0 0 3px #bb874515,0 6px 18px #12090018
+}
+.menu-card,.brand-card,.floor-details,.route-option{background:var(--pine-glow)}
+:is(.menu-card,.brand-card):nth-child(even)::before{transform:scaleX(-1)}
+.menu-card::before,.brand-card::before,.room::before,#product .modalbody::before,.map::before,.routebody::before,.floor-map::before{
+  content:"";position:absolute;inset:0 0 auto;z-index:1;pointer-events:none;
+  aspect-ratio:5/1;background:var(--fir-lights) center 59%/100% auto no-repeat
+}
+.tile .card-photo,.tariff .card-photo,.brand-card .brand-portrait{margin-top:14%}
+.brand-card>bdi:first-child{margin-top:22%}
+.card-photo,.product-lead figure img{box-shadow:0 0 0 1px #eebe7861,0 0 18px #c7842933}
+.tile::after,.tariff::after,.brand-card::after{
+  content:"";position:absolute;inset:0 0 auto;aspect-ratio:1;pointer-events:none;opacity:.78;
+  background:var(--frost) left 6% top 21%/7% auto no-repeat,var(--frost) right 6% top 18%/5% auto no-repeat;
+  filter:sepia(1) saturate(2)
+}
+html[data-theme=light] :is(.tile,.tariff,.brand-card)::after{filter:brightness(.46) sepia(1) saturate(2)}
+.card-foot{border-color:#b990576b}
+.menu-card .card-foot i{border-color:var(--gilt)}
+.menu-card:is(:hover,:focus-visible){box-shadow:inset 0 0 22px #ffc66025,0 0 18px #cc872b33}
+#product .modalbody{display:flow-root}
+#product .modalbody::before{
+  height:50px;aspect-ratio:auto;background-size:385px auto;background-repeat:repeat-x;background-position:center 60%
+}
+#product .product-lead{padding-top:18px}
+@media(max-width:740px){
+  #product .product-lead{padding-top:32px}
+  #product .modalbody::before{height:44px;background-size:330px auto}
+}
+#product .close,.routebody .close{z-index:2}
+.rec{padding-top:20px}
+.rec::before,.routebody::before,.floor-map::before{
+  aspect-ratio:auto;height:22px;background-size:154px auto;background-repeat:repeat-x;background-position:center 61%
+}
+@media(max-width:1000px){
+  .tariff{padding-top:27px}
+  .tariff .card-photo{margin:0}
+  .tariff::after{display:none}
+  .tariff::before{aspect-ratio:auto;height:30px;background-size:218px auto;background-repeat:repeat-x;background-position:center 61%}
+}
+@media(prefers-reduced-motion:no-preference){
+  .menu-card::before{transition:filter .25s ease}
+  .menu-card:is(:focus-visible,:active)::before{filter:brightness(1.25) saturate(1.12)}
+  @media(hover:hover){
+    .menu-card:hover::before{filter:brightness(1.25) saturate(1.12)}
+  }
+}
+
+/* The sprigs sit in the margins of the New Year notice. */
+.new-year::after,.night-contact::after,.floor-details:has(.floor-intro)::after{
+  content:"";position:absolute;pointer-events:none;aspect-ratio:1.55;
+  background:var(--sprig) left top/contain no-repeat;border-top-left-radius:10px;filter:sepia(.26) drop-shadow(0 3px 4px #0e0b0666)
+}
+.new-year::after{left:0;top:0;width:16%}
+.night-heading{padding-inline:8%}
+.night-contact{
+  position:relative;width:fit-content;max-width:100%;
+  padding:12px 58px 12px 15px;border:1px solid var(--gilt);border-radius:11px;
+  color:#fff6e8;background:linear-gradient(105deg,#250e0e,#551e18 64%,#32100e)
+}
+.night-contact strong{color:#ffda98}
+.night-contact::after{width:72px;top:0;right:0;transform:scaleX(-1)}
+.night-contact bdi{display:inline-block;text-wrap:balance}
+.floor-details:has(.floor-intro){position:relative}
+.floor-details:has(.floor-intro)::after{width:min(37%,108px);right:0;top:0;transform:scaleX(-1)}
+[dir=rtl] .floor-details:has(.floor-intro)::after{left:0;right:auto;transform:none}
+@media(max-width:380px){
+  #floor-dialog .floor-time label:last-of-type select{flex:1}
+  .night-contact{padding:10px 24px 10px 10px;font-size:.92rem}
+  .night-contact::after{width:45px}
+}
+@media(max-width:740px){
+  .new-year::after{width:14%}
+}
+
+@media(max-width:365px){
+  .night-heading::before,.night-heading::after{display:none}
+}
+/* The frame occupies its own space. Keep the entire embedded map usable. */
+.room{border:1px solid var(--gilt)}
+.map{padding:0 8px;background:radial-gradient(ellipse at top,#71432355,transparent 70%),#10241e}
+.map::before{position:static;display:block;margin:0 -8px;aspect-ratio:6.7/1;background-position:center 54%}
+.map iframe{border:1px solid #d5ab6a;border-radius:8px}
+.map>a{
+  display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;
+  color:#ffe2ae;font-size:.94rem
+}
+.map>a::before,.map>a::after{
+  content:"";width:17px;height:17px;flex:none;pointer-events:none;
+  background:var(--frost) center/contain no-repeat;filter:sepia(1) saturate(2) drop-shadow(0 0 5px #ffd98480)
+}
+.map>a:focus-visible{outline-offset:-3px}
+.routebody{padding-top:42px}
+.routebody::before{height:32px;background-size:240px auto}
+
+/* The area between the fireplace and the Chester is outside every table hit box. */
+.floor-map{
+  border:1px solid #d3a25d;border-radius:13px;
+  background:
+    radial-gradient(ellipse at 47% 47%,#ebaa4933,transparent 38%),
+    radial-gradient(circle,#f1d4912e .7px,transparent 1px) center/11px 11px,
+    linear-gradient(155deg,#1d3831,#0e2421 55%,#161c17);
+  box-shadow:inset 0 0 22px #0007
+}
+.floor-map::before{height:8%;background-size:50% auto;background-position:center 59%}
+.floor-map::after{
+  content:"";position:absolute;pointer-events:none;left:34%;top:25%;width:29%;height:41%;
+  background:url("media/holiday-tree.webp?v=1") center/contain no-repeat;
+  filter:drop-shadow(0 5px 4px #0008)
+}
+/* Let the points of light catch the eye once without an endless animation. */
+@media(prefers-reduced-motion:no-preference){
+  @keyframes amber-lights{0%,100%{opacity:1}50%{opacity:.63}}
+  @keyframes starshine{0%,100%{opacity:.35}50%{opacity:1}}
+  .menu-title::after{animation:amber-lights 2.4s ease-in-out 2}
+  .floor-map #floor-places::before{
+    content:"";pointer-events:none;position:absolute;top:24%;left:44%;width:9%;aspect-ratio:1;
+    background:radial-gradient(circle,#fff6c1 3%,#ffb52677 23%,transparent 70%);
+    opacity:.35;z-index:1;animation:starshine 2.15s ease-in-out 2
+  }
+}
+.floor-map .wall{stroke:#d7ad6e}
+.floor-map .pencil{stroke:#b59968}
+.floor-map .bench,.floor-map .chair{fill:#674534;stroke:#e2af6a}
+.floor-map .floor-fixture{color:#ffebbe}
+.floor-map .floor-place{
+  color:#fff6e3;background:#463a31;border-color:#c5ab8e;border-radius:7px;
+  box-shadow:0 3px 4px #040e0c88,inset 0 0 0 2px #151b1830
+}
+.floor-map .floor-place[data-state=free]{color:#102f26;background:linear-gradient(#ecf5df,#bfdabe);border-color:#8ec09f}
+.floor-map .floor-place[data-state=busy]{
+  color:#621e19;border-color:#cf7d6a;
+  background:repeating-linear-gradient(-35deg,#fbd7ca 0 5px,#efbba5 5px 6px)
+}
+.floor-map .floor-place[aria-pressed=true]{outline:3px solid #ffca66;outline-offset:2px;box-shadow:0 0 16px #fcbd4a99}
+#floor-dialog .floor-place:focus-visible{outline:3px dashed #fff;outline-offset:3px}
+html:not([data-theme=light]) #floor-dialog :is(.floor-legend,.floor-status) .free{background:#a6dcb1}
+html:not([data-theme=light]) #floor-dialog :is(.floor-legend,.floor-status) .busy{background:#ffb6a0}
+@media(forced-colors:active){
+  .floor-map::before,.floor-map::after,.floor-map #floor-places::before,
+  :is(.menu-card,.brand-card,.room,.map,.routebody,#product .modalbody)::before,
+  :is(.menu-card,.brand-card,.new-year,.night-contact,.floor-details:has(.floor-intro))::after{display:none}
+  .floor-map .wall,.floor-map .pencil,.floor-map .bench,.floor-map .chair{stroke:CanvasText}
+}

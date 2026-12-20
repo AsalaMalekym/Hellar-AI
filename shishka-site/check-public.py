@@ -30,10 +30,13 @@ def main():
     phone=re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'",(root/'api/pages/_contact.php').read_bytes())[1]
     dial=b'tel:+'+re.sub(rb'\D',b'',phone)
     assert re.fullmatch(rb'tel:\+7\d{10}',dial)
+    now=datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M")
+    lights="2026-12-01" <= now < "2027-01-15"
     for path in ("","index.html","account.html","index.php","account.php"):
         status,body,headers=read(path)
         marker=b'id="panel-visits"' if path.startswith("account") else b'id="menu-search"'
         assert status==200 and marker in body and b'id="site-entry"' not in body,path
+        assert (b'lights.css?v=1' in body)==lights,path
         assert b'traffic.js?v=stats1' in body and b'id="entry-check"' not in body,path
         links=re.findall(rb'href="(tel:[^"]+)"',body)
         assert links==[dial]*(1 if path.startswith("account") else 3),path
@@ -53,13 +56,16 @@ def main():
             assert b'id="metrics-settings"'  in body and "https://mc.yandex.ru" in headers.get("Content-Security-Policy",""),path
             if not path:
                 print("Published guest menu counter:",counter[1].decode() or "disabled by administrator")
-                now=datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M")
                 if "2026-12-01" <= now < "2027-03-01":
                     assert b'winter.css?v=2027' in body
                     assets=["winter.css","media/crystal.svg"]
-                    if now < "2027-01-15":
+                    if lights:
                         assert b'media/winter-fir.webp?v=2027' in body
                         assets.append("media/winter-fir.webp")
+                        for asset in ("lights.css","media/pine-lights.webp","media/holiday-tree.webp","media/pine-sprig.svg"):
+                            status,content,_=read(asset+"?v=1")
+                            assert status==200 and content==(root/asset).read_bytes(),asset
+                        print("Verified garlands and hall decorations on the public site.")
                     if now < "2027-01-01 06:00":
                         status,info,_=read("api/index.php?action=hours")
                         assert status==200

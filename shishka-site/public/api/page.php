@@ -19,4 +19,6 @@ try {
     }
 }catch(Throwable $e){ $trafficCsrf=''; }
 session_write_close();
+$localDate=(new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow')))->format('Y-m-d');
+$holidayLights=$localDate>='2026-12-01' && $localDate<'2027-01-15';
 require __DIR__.'/pages/'.SHISHKA_PAGE.'.php';
