@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from sync.delivery_check import refresh_data
 
 ORIGIN = "https://shishka.shop/"
 PUBLIC = Path(__file__).parent / "public"
@@ -43,7 +44,30 @@ def retail_age(stamp, now):
         print("Retail: price snapshot older than one scheduled interval.")
 
 
-def page(body, account):
+def approved_rows(rows, allowed):
+    return isinstance(rows, dict) and rows.keys() <= allowed.keys() and all(
+        isinstance(row, list) and len(row) == 2 and type(row[0]) is int and 0 < row[0] <= 100000
+        and type(row[1]) is bool for row in rows.values())
+
+
+def refresh(body, initial):
+    now, at, rows = refresh_data(body)
+    if not initial:
+        return False
+    stamp, previous, allowed = initial
+    if at < stamp or not approved_rows(rows, allowed) or not previous.keys() <= rows.keys():
+        return False
+    # A newer export may land between GETs. At equal timestamps only stop flags can expire.
+    if at != stamp:
+        return True
+    if rows.keys() != previous.keys():
+        return False
+    return all(price == rows[key][0] and
+               (stopped == rows[key][1] or (stopped and now - at > 3600))
+               for key, (price, stopped) in previous.items())
+
+
+def page(body, account, initial=None):
     number = re.search(rb"\$venuePhone = '(\+7 [0-9() -]+)'", (PUBLIC / "api/pages/_contact.php").read_bytes())[1]
     dial = b"tel:+" + re.sub(rb"\D", b"", number)
     marker = b'id="panel-visits"' if account else b'id="menu-search"'
@@ -58,10 +82,10 @@ def page(body, account):
         rows = json.loads(html.unescape(retail[1].decode("utf-8")))
         allowed = {c["id"]: c["price"] for c in read_cards((PUBLIC / "catalog.js").read_bytes())
                    if type(c["price"]) is int}
-        if rows != [] and (not isinstance(rows, dict) or not set(rows) <= allowed.keys() or not all(
-            isinstance(row, list) and len(row)==2 and type(row[0]) is int and 0<row[0]<=100000
-            and type(row[1]) is bool for row in rows.values())):
+        if rows != [] and not approved_rows(rows, allowed):
             return False
+        if initial is not None:
+            initial[:] = [int(retail[2] or 0), rows or {}, allowed]
         print(f"Retail: {len(rows)} public price bindings")
         if rows:
             retail_age(int(retail[2] or 0), int(time.time()))
@@ -150,8 +174,10 @@ def check(name, path, contract):
 
 
 def main():
+    initial = []
     probes = [
-        ("Guest menu, contacts and phone", "", lambda b: page(b, False)),
+        ("Guest menu, contacts and phone", "", lambda b: page(b, False, initial)),
+        ("Open menu price refresh", "api/index.php?action=retail-menu", lambda b: refresh(b, initial)),
         ("Account and phone", "account.html", lambda b: page(b, True)),
         ("Menu cards", CATALOG.decode("ascii"), menu_cards),
         ("Menu script", "menu.js", lambda b: b"menu-search" in b and b"retail-menu" in b),
