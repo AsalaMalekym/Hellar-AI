@@ -1,0 +1,56 @@
+.room[data-gallery]{position:relative;min-width:0;background:#130e0a}
+.room[data-gallery]::before{content:none}
+.room-open{display:block;width:100%;height:100%;cursor:zoom-in}
+.room-open:focus-visible{outline-offset:-4px;border-radius:inherit}
+.room-open,.room-view img{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.room-controls,.room-open span,.room-close{
+  color:#fff5e7;background:rgba(17,12,8,.84);border:1px solid #edc28a73;
+  border-radius:32px;display:flex;align-items:center;justify-content:center;
+}
+.room-controls{font:500 14px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.room-controls span{min-width:54px;text-align:center;white-space:nowrap;pointer-events:none}
+.room-controls button,.room-close,.room-open span{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
+.room-controls button:focus-visible,.room-close:focus-visible{outline-offset:-3px}
+.room-controls svg,.room-open svg,.room-close svg{width:20px;height:20px;pointer-events:none}
+[dir=rtl] .room-controls svg{transform:scaleX(-1)}
+.room-open span,.room .room-controls{position:absolute;bottom:12px}
+.room-open span{inset-inline-start:12px;pointer-events:none}
+.room .room-controls{inset-inline-end:12px}
+@media (hover:hover){
+  .room-controls button:hover,.room-close:hover,.room-open:hover span{background:#412f20;color:#ffd9a8}
+}
+html.room-lock{overflow:hidden}
+.room-view{
+  margin:0;padding:max(60px,env(safe-area-inset-top) + 56px) 0 max(68px,env(safe-area-inset-bottom) + 60px);
+  border:none;border-radius:0;box-shadow:none;background:transparent;
+  width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
+}
+.room-view[open]{display:flex;justify-content:center;align-items:center}
+.room-view::backdrop{background:rgba(9,7,5,.96)}
+.room-view img{width:auto;height:auto;max-height:100%;max-width:100%;object-fit:contain}
+.room-close{position:absolute;top:max(8px,env(safe-area-inset-top));inset-inline-end:16px}
+.room-view .room-controls{position:absolute;bottom:max(10px,env(safe-area-inset-bottom))}
+@media (orientation:landscape) and (max-height:540px){
+  .room-view{padding:4px max(64px,env(safe-area-inset-left)) 4px max(64px,env(safe-area-inset-right))}
+  .room-close{top:8px;inset-inline-end:8px}
+  .room-view .room-controls{flex-direction:column;inset-inline-end:8px;bottom:8px}
+  .room-view .room-controls span{min-width:0;padding-block:6px;font-size:12px}
+}
+
+/* The room photos already include the venue's own holiday lighting. */
+.hero .venue-photo{transform:none}
+.hero .venue-photo + .winter-scene{display:none}
+.hero .venue-photo img{object-position:55% 62%}
+@media(min-width:741px){
+  .hero .venue-photo{left:auto;width:82%;mask-image:linear-gradient(90deg,transparent 0%,#000 29%)}
+  .hero .venue-photo img{object-position:30% 71%}
+  [dir=rtl] .hero .venue-photo{left:0;right:auto;mask-image:linear-gradient(270deg,transparent 0%,#000 29%)}
+  .hero:has(.venue-photo):after{background:linear-gradient(90deg,rgba(10,6,3,.94),rgba(12,7,3,.67) 33%,rgba(15,9,5,.04) 60%),linear-gradient(0deg,#0d0906ef,transparent 36%)}
+}
+@media(max-width:740px){
+  .hero-copy .overline{text-shadow:0 1px 5px #000,0 1px 10px #000}
+  .hero .venue-photo{top:-3%}
+  .hero .venue-photo{height:clamp(335px,88vw,586px);mask-image:linear-gradient(#000 42%,#000b 68%,transparent 100%)}
+  .hero .venue-photo img{object-position:60% 65%}
+  .hero:has(.venue-photo):after{background:linear-gradient(0deg,#0d0906 3%,#0d0906 41%,#0d0906ae 58%,transparent 81%)}
+}
