@@ -9,7 +9,7 @@
 <?php if(!empty($holidayLights)): ?><link rel="stylesheet" href="lights.css?v=1"><?php endif; ?>
 <script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=contact1"></script><meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>
-<script src="floor.js?v=stats1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=retail1" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><link rel="stylesheet" href="analysis-panel.css?v=stats1"><script src="analysis-panel.js?v=stats1" defer></script><script src="account.js?v=stats1" defer></script>
+<script src="floor.js?v=stats1" defer></script><script src="stock-languages.js" defer></script><script src="stock.js?v=retail2" defer></script><link rel="stylesheet" href="captcha.css?v=lounge1"><script src="captcha.js?v=3" defer></script><link rel="stylesheet" href="analysis-panel.css?v=stats1"><script src="analysis-panel.js?v=stats1" defer></script><script src="account.js?v=stats1" defer></script>
 </head>
 <body class="account-page">
 <header class="masthead"><div class="frame navrow">
@@ -53,9 +53,14 @@
 <article class="box" id="stock-retail" hidden>
   <div class="box-heading">
     <h2>Меню и цены · Saby Retail</h2>
-    <button class="acc-btn" type="button" id="stock-apply">Обновить из выгрузки</button>
+    <button class="acc-btn" type="button" id="stock-apply">Применить выгрузку</button>
   </div>
   <p class="subtle" id="stock-sync" role="status"></p>
+  <details id="stock-manual" hidden>
+    <summary>Запросить свежие данные из Saby</summary>
+    <p class="subtle">Для запуска нужен доступ к GitHub. Если выгрузка уже идёт или стоит в очереди, дождитесь её. Иначе выберите Run workflow для ветки main. Обновятся меню и остатки.</p>
+    <p><a id="stock-workflow" class="acc-btn" target="_blank" rel="noopener noreferrer">Открыть задание в GitHub ↗</a></p>
+  </details>
   <details><summary>Журнал изменений</summary><ol id="stock-history"></ol></details>
 </article>
 <article class="box stock-box">

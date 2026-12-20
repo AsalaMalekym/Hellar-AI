@@ -45,7 +45,8 @@ function retailMerge($old,$feed,$cards,$now){
     }
     foreach($old['items'] as $id=>$item)if(isset($cards[$id])&&!isset($next[$id]))return $old;
     if(!$next)return $old;
-    return ['at'=>$at,'items'=>$next,'changes'=>array_slice($log,0,100)];
+    // Keep source time for freshness and delivery checks. A replay must not reset either clock.
+    return ['at'=>$at,'appliedAt'=>$now,'items'=>$next,'changes'=>array_slice($log,0,100)];
 }
 function retailApply(){
     $feed=stockReadFile('retail');
@@ -62,7 +63,9 @@ function retailAdmin(){
     $state=retailState();$failure=stockReadFile('retail-problem');$feed=stockReadFile('retail');
     $last=$state['at'];$attempt=max($last??0,$failure['at']??0,$feed['at']??0);
     $code=$attempt>($last??0)?(($failure['at']??0)===$attempt?$failure['code']:'review'):null;
-    return ['at'=>$last,'attempt'=>$attempt,'code'=>$code,'count'=>count($state['items']),'changes'=>$state['changes']];
+    return ['at'=>$last,'appliedAt'=>$state['appliedAt']??null,'age'=>$last?max(0,time()-$last):null,
+        'attempt'=>$attempt,'code'=>$code,'count'=>count($state['items']),'changes'=>$state['changes'],
+        'workflowRepo'=>'AsalaMalekym/Hellar-AI'];
 }
 function retailPublic(&$asOf=null){
     // Stamp and prices must describe the same accepted transaction, even during a refresh.

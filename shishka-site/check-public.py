@@ -44,7 +44,8 @@ def main():
         counter=re.search(rb'<meta name="shishka-traffic" [^>]+data-counter="([0-9]{0,12})"',body)
         assert counter is not None and b'src="https://mc.yandex.ru/' not in body,path
         if path.startswith("account"):
-            assert b'id="stock-apply"' in body and b'stock.js?v=retail1' in body
+            assert b'id="stock-apply"' in body and b'stock.js?v=retail2' in body
+            assert b'id="stock-manual" hidden' in body and b'AsalaMalekym/Hellar-AI' not in body
             assert not counter[1] and b'id="metrics-settings"' not in body,path
         else:
             assert re.search(rb'<meta name="retail-menu" content="[^"]*" data-as-of="[0-9]{1,12}">',body)
@@ -101,7 +102,8 @@ def main():
     stats=("account.js","floor.js","analysis-panel.css","analysis-panel.js","traffic.js","metrics-choice.css","gate-page.js")
     for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","media/shishka-lounge.webp"):
         version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
-        if path in ("menu.js","stock.js"):version="retail1"
+        if path=="menu.js":version="retail1"
+        if path=="stock.js":version="retail2"
         if path in ("floor.js","style.css"):version="tables1"
         status,body,_=read(path+"?v="+version)
         assert status==200 and body==(root/path).read_bytes(),path

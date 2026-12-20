@@ -47,6 +47,8 @@ def check_browser(site, mailbox):
         driver.get(deep_link)
         assert not driver.find_elements(By.CSS_SELECTOR,"#site-entry,#entry-check")
         shown("#panel-settings")
+        assert not driver.find_element(By.ID,"stock-workflow").get_attribute("href")
+        assert not driver.find_element(By.ID,"stock-manual").is_displayed()
         assert driver.current_url==deep_link
         missing=driver.execute_async_script("""
             const done=arguments[0];
@@ -247,12 +249,18 @@ def check_browser(site, mailbox):
         try:
             driver.get(site+"/account.html#stock")
             shown("#stock-apply")
+            click("#stock-manual summary")
+            link=shown("#stock-workflow")
+            assert link.get_attribute("href")=="https://github.com/AsalaMalekym/Hellar-AI/actions/workflows/shishka-stock.yml"
+            assert "noreferrer" in link.get_attribute("rel")
+            click("#stock-manual summary")
             for offset,price in [(-10,370),(-5,375)]:
                 row["price"]=price
                 with staged.open("x") as f:
                     f.write("<?php http_response_code(404); exit; __halt_compiler();\n"+json.dumps({"at":int(time.time())+offset,"rows":[row]}))
                 click("#stock-apply")
                 wait.until(lambda d:str(price)+" ₽" in d.find_element(By.ID,"stock-history").get_attribute("textContent"))
+                assert "Применено на сайте" in shown("#stock-sync").text
                 staged.unlink()
             assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
             driver.get(site+"/#menu")

@@ -124,6 +124,17 @@ window.createShishkaStock=function({api,ui}) {
     $('apply').disabled=applying||pending;
     $('history').replaceChildren();
     $('sync').textContent='';
+    const manual=$('manual'),workflow=$('workflow');
+    if(manual&&workflow){
+      const repo=data?.workflowRepo;
+      manual.hidden=!active||!owner||typeof repo!=='string'||!/^[-\w]+\/[-\w.]+$/.test(repo);
+      if(manual.hidden){
+        manual.open=false;
+        workflow.removeAttribute('href');
+      }else{
+        workflow.href='https://github.com/'+repo+'/actions/workflows/shishka-stock.yml';
+      }
+    }
     if(!data)return;
     const reasons={
       'stock-rights':'Нет доступа к розничным ценам.',
@@ -135,10 +146,13 @@ window.createShishkaStock=function({api,ui}) {
       'retail-unmatched':'Нет однозначных совпадений с опубликованными товарами.',
       review:'Выгрузка требует проверки.'
     };
-    const lines=[data.at?'Успешно · '+stamp(data.at)+' МСК · позиций: '+data.count:'Успешных обновлений пока нет.'];
+    const lines=[data.at?'Выгрузка Saby от '+stamp(data.at)+' МСК · позиций: '+data.count+'.':'Успешных обновлений пока нет.'];
+    if(data.appliedAt)lines.push('Применено на сайте '+stamp(data.appliedAt)+' МСК.');
     if(data.code)lines.push(reasons[data.code]||'Обновление недоступно. Сохранены прежние цены.');
     if(data.attempt&&data.attempt!==data.at)lines.push('Последняя попытка · '+stamp(data.attempt)+' МСК.');
-    if(data.at&&Date.now()/1000-data.at>900)lines.push('Данные старше 15 минут.');
+    const age=data.age??(Date.now()/1000-data.at);
+    if(data.at&&age>900)lines.push('С момента выгрузки прошло '+Math.floor(age/60)+' мин.');
+    if(data.at&&age>3600)lines.push('Цены сохранены. Стоп-лист временно не используется.');
     $('sync').textContent=lines.join(' ');
     for(const row of data.changes||[]){
       const change=row.from===null?'привязка':row.from+' ₽ →';
@@ -153,8 +167,9 @@ window.createShishkaStock=function({api,ui}) {
     try{
       const data=await api('retail-refresh',{});
       if(current===version&&snapshot){
+        const prior=snapshot.retail?.at||0;
         snapshot.retail=data;paintRetail();
-        $('sync').textContent+=' Последняя переданная выгрузка проверена.';
+        if(!data.code)$('sync').textContent+=data.at>prior?' Меню обновлено.':' Более свежей выгрузки на сайте пока нет.';
       }
     }catch(e){if(current===version)$('sync').textContent=problem(e.message);}
     finally{applying=false;$('apply').disabled=pending;}
@@ -182,7 +197,7 @@ window.createShishkaStock=function({api,ui}) {
     else {$('results').replaceChildren();$('count').textContent='';}
   }
   async function refresh(){
-    if(!active||pending)return;
+    if(!active||pending||(applying&&snapshot))return;
     const current=version;
     pending=true;$('refresh').disabled=true;
     try{
