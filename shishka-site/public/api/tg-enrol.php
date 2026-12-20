@@ -14,11 +14,19 @@ function tgStaffCreator(array $members,string $id):bool{
 }
 function tgEnrolStaff(array $cfg,array $in):?array{
     if(time()>strtotime('2026-12-21 04:00 UTC'))return null;
-    $group=['chat_id'=>$cfg['chat']];
+    $current=$cfg['chat'];
+    $bot=explode(':',$cfg['token'])[0];
+    $upgraded='170e2b29999cdfe3fd2c0b1b63e97dd3282f20bffb53c688615f1d61c7387aa6';
     $flag='venue-enrol-20261220';
     $initial=$in['callback']===null && strpos($in['data'],'/staff ')===0;
     $request=$initial?strtolower(trim(substr($in['data'],7))):'';
-    if($initial && !tgStaffAddress($request))return null;
+    if($initial){
+        [$request,$target]=array_pad(explode(' ',$request,2),2,'');
+        if(!tgStaffAddress($request))return null;
+        if($target!=='')$cfg['chat']=$target;
+    }
+    if(!hash_equals($upgraded,hash('sha256',$bot.':'.$cfg['chat'])))return null;
+    $group=['chat_id'=>$cfg['chat']];
     $lock=fopen(privateDir().'/enrol-20261220.lock','c');
     if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))return null;
     try{
@@ -30,7 +38,21 @@ function tgEnrolStaff(array $cfg,array $in):?array{
         if(!bookingTelegramPrivateGroup($cfg,$chat)||($chat['title']??'')!=='Шишка | Брони с сайта'||
            !tgStaffCreator(telegramRequest($cfg,'getChatAdministrators',$group),$in['id']))return null;
         if($initial){
-            $state=transaction(static function()use($request,$flag,$in,$state){
+            // Telegram preserved the group and its creator, but assigned a new chat ID.
+            if($current!==$cfg['chat']){
+                if(!hash_equals('b41d866fea18feeca47f4798ffc9516b3928958f7c74b64b39b6654c96dc2008',hash('sha256',$bot.':'.$current)))return null;
+                $temp=tempnam(privateDir(),'migrate-');
+                try{
+                    $json=json_encode($cfg,JSON_THROW_ON_ERROR);
+                    if(!$temp||dirname($temp)!==privateDir()||!chmod($temp,0600)||file_put_contents($temp,$json)!==strlen($json))throw new RuntimeException();
+                    if(!sendBookingTelegram($cfg,"✅ Уведомления подключены к супергруппе.\nСюда поступают брони с сайта и из бота. Это проверка связи, столик не занят."))throw new RuntimeException();
+                    if(!rename($temp,bookingTelegramFile())||bookingTelegramConfig()!==$cfg)throw new RuntimeException();
+                    register_shutdown_function('deliverBookingTelegram');
+                }finally{if($temp && is_file($temp))@unlink($temp);}
+            }
+            $members=telegramRequest($cfg,'getChatMemberCount',$group);
+            if(!is_int($members)||$members<2)throw new RuntimeException();
+            $state=transaction(static function()use($request,$flag,$in,$state,$members){
                 $row=one('SELECT id,hash,admin FROM users WHERE login=?',[$request]);
                 $fresh=!$row;
                 if($row && !empty($state['new']) && $state['uid']===$row['id'] && $state['tag']===hash('sha256',$row['hash']))$fresh=true;
@@ -38,20 +60,20 @@ function tgEnrolStaff(array $cfg,array $in):?array{
                     $row=['id'=>bin2hex(random_bytes(16)),'hash'=>password_hash(bin2hex(random_bytes(32)),PASSWORD_DEFAULT)];
                     query("INSERT INTO users(id,login,hash,name,theme,lang,currency,admin) VALUES(?,?,?,'Администратор','dark','ru','RUB',1)",[$row['id'],$request,$row['hash']]);
                 }
-                $record=['new'=>$fresh,'uid'=>$row['id'],'owner'=>$in['id'],'expires'=>time()+1800,
+                $record=['members'=>$members,'new'=>$fresh,'uid'=>$row['id'],'owner'=>$in['id'],'expires'=>time()+1800,
                     'tag'=>hash('sha256',$row['hash']),'nonce'=>bin2hex(random_bytes(12))];
                 query('INSERT INTO venue_settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v',[$flag,json_encode($record)]);
                 return $record;
             });
             $text=$state['new']?'Аккаунт администратора создан.':'Такой аккаунт уже есть. Подтверждение назначит права администратора и заменит прежний пароль сайта.';
-            return tgVisitPage($text."\n\n".$request."\nКуда отправить новый пароль сайта? Участники группы смогут работать с бронями, складом и аналитикой. Доступ к почте не передаётся.",[
+            return tgVisitPage($text."\n\n".$request."\nУчастников группы — ".$members.".\nКуда отправить новый пароль сайта? Участники группы смогут работать с бронями, складом и аналитикой. Доступ к почте не передаётся.",[
                 [tgVisitButton('Только мне в личный чат','staff:private:'.$state['nonce'])],
                 [tgVisitButton('В группу «Шишка | Брони с сайта»','staff:group:'.$state['nonce'])]]);
         }
         $row=one('SELECT id,login,hash FROM users WHERE id=?',[$state['uid']]);
         if(!$row || !tgStaffAddress($row['login']) || !hash_equals($state['tag'],hash('sha256',$row['hash'])))return null;
         $shared=$m[1]==='group';
-        if($shared && telegramRequest($cfg,'getChatMemberCount',$group)!==3)return ['text'=>'Состав группы изменился. Пароль не отправлен.'];
+        if($shared && telegramRequest($cfg,'getChatMemberCount',$group)!==($state['members']??0))return ['text'=>'Состав группы изменился. Пароль не отправлен.'];
         $destination=$shared?$cfg['chat']:$in['id'];
         $password=rtrim(strtr(base64_encode(random_bytes(18)),'+/','-_'),'=');
         $hash=password_hash($password,PASSWORD_DEFAULT);
