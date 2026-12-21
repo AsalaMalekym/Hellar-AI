@@ -12,7 +12,37 @@ from sync.delivery_check import refresh_data
 ORIGIN = "https://shishka.shop/"
 PUBLIC = Path(__file__).parent / "public"
 MENU = (PUBLIC / "api/pages/menu.php").read_bytes()
-CATALOG = next(iter(re.findall(rb'src="(catalog\.js(?:\?v=[\w.-]+)?)"', MENU)), b"catalog.js")
+
+def script_path(name):
+    paths = re.findall(rb'<script\s+src="(' + re.escape(name.encode('ascii')) + rb'(?:\?v=[\w.-]+)?)"', MENU)
+    if len(paths) != 1:
+        raise ValueError("Missing or duplicate script in menu template: " + name)
+    return paths[0]
+
+
+CATALOG = script_path("catalog.js")
+MENU_JS = script_path("menu.js")
+FLOOR_JS = script_path("floor.js")
+
+
+def linked_scripts(body):
+    # The guest page must load each expected version exactly once.
+    scripts = re.findall(rb'<script\s+src="([^"]+)"', body)
+    for expected in (CATALOG, MENU_JS, FLOOR_JS):
+        name = expected.partition(b"?")[0]
+        if [src for src in scripts if src.partition(b"?")[0] == name] != [expected]:
+            return False
+    return scripts.index(CATALOG) < scripts.index(MENU_JS)
+
+
+def same_script(body, path):
+    # Git checkout and FTPS can differ in line endings. Never execute remote JS.
+    local = PUBLIC / path.partition(b"?")[0].decode("ascii")
+    required = (b"menu-search", b"retail-menu") if path == MENU_JS else (b"ShishkaFloor",)
+    return (all(marker in body for marker in required)
+            and body.replace(b"\r\n", b"\n") == local.read_bytes().replace(b"\r\n", b"\n"))
+
+
 TIMEOUT = 8
 MAX_BODY = 600000
 
@@ -74,7 +104,7 @@ def page(body, account, initial=None):
     if account and b'id="stock-apply"' not in body:
         return False
     if not account:
-        if b'src="' + CATALOG + b'"' not in body or b'captcha.js' in body:
+        if not linked_scripts(body) or b'captcha.js' in body:
             return False
         retail = re.search(rb'<meta name="retail-menu" content="([^"]*)"(?: data-as-of="([0-9]{1,12})")?>', body)
         if not retail:
@@ -180,8 +210,8 @@ def main():
         ("Open menu price refresh", "api/index.php?action=retail-menu", lambda b: refresh(b, initial)),
         ("Account and phone", "account.html", lambda b: page(b, True)),
         ("Menu cards", CATALOG.decode("ascii"), menu_cards),
-        ("Menu script", "menu.js", lambda b: b"menu-search" in b and b"retail-menu" in b),
-        ("Booking script", "floor.js", lambda b: b"ShishkaFloor" in b),
+        ("Menu script", MENU_JS.decode("ascii"), lambda b: same_script(b, MENU_JS)),
+        ("Booking script", FLOOR_JS.decode("ascii"), lambda b: same_script(b, FLOOR_JS)),
         ("Guest session", "api/index.php?action=state", lambda b: state(json.loads(b))),
         ("Hours", "api/index.php?action=hours", lambda b: len(json.loads(b)["week"]) == 7),
         ("Floor availability", "api/index.php?action=floor&initial=1", lambda b: floor(json.loads(b))),

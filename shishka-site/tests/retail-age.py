@@ -71,3 +71,21 @@ with patch.dict("os.environ", {"SHISHKA_CHECK_RETAIL": expected}, clear=True):
         delivery.verify(fetch, pause=lambda _: None)
     assert paths == ["", "api/index.php?action=retail-menu", "api/index.php?action=retail-menu"]
     assert output.getvalue().count("confirmed on the public site") == 2
+
+# Exercise the exact guest URLs without issuing a request.
+template = monitor.MENU
+assert monitor.linked_scripts(template)
+for path in (monitor.CATALOG, monitor.MENU_JS, monitor.FLOOR_JS):
+    assert not monitor.linked_scripts(template.replace(path, b"missing.js"))
+    stale = path.partition(b"?")[0] + b"?v=old-version"
+    assert not monitor.linked_scripts(template.replace(path, stale))
+    assert not monitor.linked_scripts(template + b'<script src="' + stale + b'"></script>')
+assert not monitor.linked_scripts(template.replace(monitor.CATALOG, b"swap.js")
+                                  .replace(monitor.MENU_JS, monitor.CATALOG)
+                                  .replace(b"swap.js", monitor.MENU_JS))
+for path in (monitor.MENU_JS, monitor.FLOOR_JS):
+    script = (monitor.PUBLIC / path.partition(b"?")[0].decode("ascii")).read_bytes()
+    assert monitor.same_script(script, path)
+    assert monitor.same_script(script.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"), path)
+    assert not monitor.same_script(script[:len(script)//2], path)
+    assert not monitor.same_script(b"// menu-search retail-menu ShishkaFloor", path)
