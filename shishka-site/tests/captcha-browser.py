@@ -260,12 +260,18 @@ def check_browser(site, mailbox):
             assert link.get_attribute("href")=="https://github.com/AsalaMalekym/Hellar-AI/actions/workflows/shishka-stock.yml"
             assert "noreferrer" in link.get_attribute("rel")
             click("#stock-manual summary")
-            for offset,price in [(-10,370),(-5,375)]:
-                row["price"]=price
+            for offset,price,stopped,expected in [
+                (-20,370,False,"привязка 370 ₽"),
+                (-15,375,False,"370 ₽ → 375 ₽"),
+                (-10,375,True,"Добавлено в стоп-лист"),
+                (-5,375,False,"Убрано из стоп-листа"),
+            ]:
+                row.update(price=price,stopped=stopped)
                 with staged.open("x") as f:
                     f.write("<?php http_response_code(404); exit; __halt_compiler();\n"+json.dumps({"at":int(time.time())+offset,"rows":[row]}))
                 click("#stock-apply")
-                wait.until(lambda d:str(price)+" ₽" in d.find_element(By.ID,"stock-history").get_attribute("textContent"))
+                wait.until(lambda d:expected in d.find_element(By.CSS_SELECTOR,"#stock-history li:first-child").get_attribute("textContent"))
+                assert "375 ₽ → 375 ₽" not in driver.find_element(By.ID,"stock-history").get_attribute("textContent")
                 assert "Применено на сайте" in shown("#stock-sync").text
                 staged.unlink()
             assert driver.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")

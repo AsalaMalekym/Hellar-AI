@@ -57,7 +57,7 @@ def main():
         assert counter is not None and b'src="https://mc.yandex.ru/' not in body,path
         if path.startswith("account"):
             assert b'account.css?v=dec26b' in body
-            assert b'id="stock-apply"' in body and b'stock.js?v=retail2' in body
+            assert b'id="stock-apply"' in body and b'stock.js?v=retail3' in body
             assert b'id="stock-manual" hidden' in body and b'AsalaMalekym/Hellar-AI' not in body
             assert not counter[1] and b'id="metrics-settings"' not in body,path
         else:
@@ -126,7 +126,7 @@ def main():
     for path in stats+("catalog.js","menu.js","visit-languages.js","stock.js","style.css","floor.css","account.css","captcha.css","preferences.js","gallery.js","gallery.css"):
         version="contact1" if path in ("preferences.js","menu.js") else "stats1" if path in stats else "cards1" if path in ("style.css","visit-languages.js") else "menu5" if path in ("catalog.js","stock.js") else "lounge1"
         if path=="menu.js":version="retail2"
-        if path=="stock.js":version="retail2"
+        if path=="stock.js":version="retail3"
         if path in ("account.css","gallery.css","gallery.js"):version="dec26b"
         if path in ("floor.js","style.css"):version="tables1"
         status,body,_=read(path+"?v="+version)

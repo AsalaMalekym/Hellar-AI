@@ -155,8 +155,15 @@ window.createShishkaStock=function({api,ui}) {
     if(data.at&&age>3600)lines.push('Цены сохранены. Стоп-лист временно не используется.');
     $('sync').textContent=lines.join(' ');
     for(const row of data.changes||[]){
-      const change=row.from===null?'привязка':row.from+' ₽ →';
-      $('history').append(plain('li',stamp(row.at)+' · '+row.name+' · '+change+' '+row.to+' ₽'+(row.stopped?' · нет в наличии':'')));
+      // An existing binding is logged only when its price or stop flag changes.
+      const price=row.to+' ₽';
+      let change;
+      if(row.from===row.to){
+        change=(row.stopped?'Добавлено в стоп-лист':'Убрано из стоп-листа')+' · '+price;
+      }else{
+        change=(row.from===null?'привязка ':row.from+' ₽ → ')+price+(row.stopped?' · нет в наличии':'');
+      }
+      $('history').append(plain('li',stamp(row.at)+' · '+row.name+' · '+change));
     }
     if(!data.changes?.length)$('history').append(plain('li','Изменений пока нет'));
   }
