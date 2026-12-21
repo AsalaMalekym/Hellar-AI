@@ -63,7 +63,7 @@
     <p class="subtle">Для запуска нужен доступ к GitHub. Если выгрузка уже идёт или стоит в очереди, дождитесь её. Иначе выберите Run workflow для ветки main. Обновятся меню и остатки.</p>
     <p><a id="stock-workflow" class="acc-btn" target="_blank" rel="noopener noreferrer">Открыть задание в GitHub ↗</a></p>
   </details>
-  <details><summary>Журнал изменений</summary><ol id="stock-history"></ol></details>
+  <details><summary>Журнал изменений · МСК</summary><ol id="stock-history"></ol></details>
 </article>
 <article class="box stock-box">
   <div class="box-heading">
