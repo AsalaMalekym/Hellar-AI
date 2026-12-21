@@ -30,7 +30,8 @@ try{
   <meta name="theme-color" content="#100f0d">
   <title>Шишка — кальян-бар в Рязани</title>
   <meta name="description" content="Меню кальян-бара «Шишка», чайная карта, отзывы и маршрут. Рязань, Краснорядская улица, 5.">
-  <link rel="icon" href="media/shishka-mark.webp" type="image/webp">
+  <link rel="icon" type="image/png" sizes="120x120" href="/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="style.css?v=tables1">
   <link rel="stylesheet" href="floor.css?v=lounge1">

@@ -5,7 +5,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#100f0d"><meta name="referrer" content="no-referrer">
 <title>Личный кабинет · Шишка</title>
-<link rel="icon" href="media/shishka-mark.webp"><link rel="stylesheet" href="style.css?v=lounge1"><link rel="stylesheet" href="account.css?v=dec26b"><link rel="stylesheet" href="floor.css?v=lounge1">
+<link rel="icon" type="image/png" sizes="120x120" href="/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=lounge1"><link rel="stylesheet" href="account.css?v=dec26b"><link rel="stylesheet" href="floor.css?v=lounge1">
 <?php if(!empty($holidayLights)): ?><link rel="stylesheet" href="lights.css?v=1"><?php endif; ?>
 <script src="visit-languages.js?v=menu5"></script><script src="preferences.js?v=contact1"></script><meta name="shishka-traffic" content="<?= htmlspecialchars($trafficCsrf??'',ENT_QUOTES) ?>" data-counter="<?= htmlspecialchars($counterId??'',ENT_QUOTES) ?>">
 <script src="traffic.js?v=stats1" defer></script>

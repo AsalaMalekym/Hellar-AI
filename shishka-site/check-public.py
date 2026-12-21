@@ -32,10 +32,22 @@ def main():
     assert re.fullmatch(rb'tel:\+7\d{10}',dial)
     now=datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M")
     lights="2026-12-01" <= now < "2027-01-15"
+    icons = {
+        "favicon.png": {"image/png"},
+        "apple-touch-icon.png": {"image/png"},
+        "favicon.ico": {"image/x-icon", "image/vnd.microsoft.icon"},
+    }
+    for icon, types in icons.items():
+        status, data, headers = read(icon)
+        assert status == 200 and headers.get_content_type() in types, icon
+        assert data and data == (root / icon).read_bytes(), icon
     for path in ("","index.html","account.html","index.php","account.php"):
         status,body,headers=read(path)
         marker=b'id="panel-visits"' if path.startswith("account") else b'id="menu-search"'
         assert status==200 and marker in body and b'id="site-entry"' not in body,path
+        head = body.split(b"</head>", 1)[0]
+        assert head.count(b'rel="icon"') == 1 and b'href="/favicon.png"' in head, path
+        assert b'rel="apple-touch-icon"' in head and b'href="/apple-touch-icon.png"' in head, path
         assert (b'lights.css?v=1' in body)==lights,path
         assert b'traffic.js?v=stats1' in body and b'id="entry-check"' not in body,path
         links=re.findall(rb'href="(tel:[^"]+)"',body)
