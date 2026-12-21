@@ -270,7 +270,7 @@ def check_browser(site, mailbox):
                 with staged.open("x") as f:
                     f.write("<?php http_response_code(404); exit; __halt_compiler();\n"+json.dumps({"at":int(time.time())+offset,"rows":[row]}))
                 click("#stock-apply")
-                wait.until(lambda d:expected in d.find_element(By.CSS_SELECTOR,"#stock-history li:first-child").get_attribute("textContent"))
+                wait.until(lambda d:expected in d.execute_script("return document.querySelector('#stock-history li')?.textContent || ''"))
                 assert "375 ₽ → 375 ₽" not in driver.find_element(By.ID,"stock-history").get_attribute("textContent")
                 assert "Применено на сайте" in shown("#stock-sync").text
                 staged.unlink()
