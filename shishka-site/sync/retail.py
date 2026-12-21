@@ -11,7 +11,19 @@ def read(env):
     test = subprocess.run(['php', str(HERE/'retail-check.php')], env={}, capture_output=True, timeout=10)
     if test.returncode:
         return 'fixture', []
-    run = subprocess.run(['php', str(HERE/'retail.php')], env=env, capture_output=True, timeout=120)
+    # Only retry the read, before any file is staged. Never replay a delivery.
+    code, rows = read_prices(env)
+    if code != 'stock-source':
+        return code, rows
+    print('Retail source unavailable. Retrying the read once in 60 seconds.', flush=True)
+    time.sleep(60)
+    return read_prices(env)
+
+def read_prices(env):
+    try:
+        run = subprocess.run(['php', str(HERE/'retail.php')], env=env, capture_output=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return 'stock-source', []
     if run.returncode:
         code = run.stderr.decode(errors='replace').strip()
         return code if code in CODES else 'retail-error', []

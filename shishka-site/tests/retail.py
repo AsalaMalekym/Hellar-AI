@@ -18,6 +18,38 @@ sent=[]
 def staged(kind, data):
     sent.append((kind, data))
 
+# Exercise the read boundary with synthetic subprocess results only.
+from subprocess import CompletedProcess, TimeoutExpired
+from unittest.mock import patch
+import json
+
+def check_retry(replies, expected, code=None):
+    outputs = []
+    with patch.object(retail.subprocess, 'run', side_effect=[CompletedProcess([],0), *replies]) as run, \
+         patch.object(retail.time, 'sleep') as sleep:
+        retail.sync({}, lambda kind, data: outputs.append((kind, data)))
+    assert run.call_count == len(replies)+1
+    if len(replies)==2:
+        sleep.assert_called_once_with(60)
+    else:
+        sleep.assert_not_called()
+    assert len(outputs)==1 and outputs[0][0]==expected
+    if code:
+        assert outputs[0][1]['code']==code and 'rows' not in outputs[0][1]
+    else:
+        assert outputs[0][1]['rows']==select([row])
+
+ok = CompletedProcess([],0,stdout=json.dumps({'items':[row]}).encode())
+unavailable = CompletedProcess([],1,stderr=b'stock-source')
+timeout = TimeoutExpired('fixture',120)
+check_retry([ok], 'retail')
+check_retry([unavailable,ok], 'retail')
+check_retry([timeout,ok], 'retail')
+check_retry([unavailable,unavailable], 'retail-problem','stock-source')
+check_retry([timeout,timeout], 'retail-problem','stock-source')
+for code in ('stock-auth','stock-rights','stock-format','retail-unverified','retail-ambiguous'):
+    check_retry([CompletedProcess([],1,stderr=code.encode())], 'retail-problem',code)
+
 retail.read=lambda env: ('ok',[row])
 retail.sync({},staged)
 assert sent[0][0]=='retail' and sent[0][1]['rows']==select([row])
