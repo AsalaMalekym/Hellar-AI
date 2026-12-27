@@ -26,7 +26,7 @@ function bookingTelegramLegacyUntil(string $body):int{
 }
 
 function pendingBookingTelegram(){
-    return one('SELECT t.id,t.body,t.retry_at,v.until_at,s.ended_at FROM booking_telegram t
+    return one('SELECT t.id,t.body,t.retry_at,v.until_at,s.ended_at,s.status FROM booking_telegram t
         LEFT JOIN booking_telegram_visit v ON v.job=t.id LEFT JOIN visit_state s ON s.booking=v.booking
         WHERE v.archived_at IS NULL ORDER BY t.id LIMIT 1');
 }
@@ -37,7 +37,7 @@ function claimBookingTelegram(){
         $now=time();
         $until=$row['until_at']===null?bookingTelegramLegacyUntil($row['body']):(int)$row['until_at'];
         if($row['ended_at']!==null)$until=min($until,bookingTelegramStamp($row['ended_at'],'Y-m-d H:i'));
-        if($until<=$now){
+        if($until<=$now||in_array($row['status'],['absent','done'],true)){
             query('INSERT INTO booking_telegram_visit(job,until_at,archived_at) VALUES(?,?,?)
                 ON CONFLICT(job) DO UPDATE SET archived_at=excluded.archived_at',[$row['id'],$until,$now]);
             continue;

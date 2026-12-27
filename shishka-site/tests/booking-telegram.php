@@ -17,6 +17,10 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
     $row=['start_at'=>$fixtureDate.' 18:30','label'=>'Камин','guests'=>3,'name'=>'Private name','login'=>'guest@example.invalid','walk_in'=>null];
     assert(bookingTelegramConfig()===null);
     assert(!bookingTelegramPinned($cfg));
+    try{
+        sendBookingTelegram($cfg,'fixture');
+        throw new Exception('Expected to reject a different group');
+    }catch(BookingTelegramFailure $e){assert($e->getMessage()==='route_mismatch');}
     assert(telegramResponse(200,'{"ok":true,"result":true}')===true);
     foreach([0=>'network',400=>'rejected',401=>'unauthorized',403=>'forbidden',429=>'rate_limited',
              502=>'unavailable',200=>'invalid_response'] as $code=>$reason){
@@ -117,6 +121,21 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
         assert((int)one('SELECT count(*) AS n FROM booking_telegram_visit WHERE archived_at IS NOT NULL')['n']===2);
         assert(deliverBookingTelegram($send,$status)===0 && count($received)===2);
         assert(bookingTelegramLegacyUntil("Bad\n31.02.2098 · 16:00 МСК\n")==0);
+        // A no-show or early departure can end a visit before its scheduled end.
+        foreach(['absent','done'] as $label){
+            $id='archived-'.$label;
+            query("INSERT INTO bookings VALUES(?, 'Камин','fixture',?,?,'')",[$id,
+                $now->modify('-15 minutes')->format('Y-m-d H:i'),$now->modify('+40 minutes')->format('Y-m-d H:i')]);
+            $details=bookingMailDetails($id);
+            queueBookingTelegram('Новая бронь',$now->modify('-15 minutes'),$details);
+            assert(pendingBookingTelegram()['until_at']>$now->getTimestamp());
+            query('INSERT INTO visit_state(booking,status,ended_at) VALUES(?,?,?)',
+                [$id,$label,$label==='done'?$now->format('Y-m-d H:i'):null]);
+            assert(deliverBookingTelegram($send,$status)===0 && $status==='ok' && count($received)===2);
+            assert(pendingBookingTelegram()===null);
+            query('DELETE FROM bookings WHERE id=?',[$id]);
+        }
+        assert($size()===4);
         query('DELETE FROM booking_telegram WHERE id>=?',[$pastId]);
         assert($size()===0);
 

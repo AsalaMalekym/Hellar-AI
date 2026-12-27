@@ -104,6 +104,8 @@ function bookingTelegramCheck(array $config):void{
 }
 
 function sendBookingTelegram(array $config,string $text):bool{
+    // The guest-request path must use the same pinned destination as the worker.
+    if(!bookingTelegramPinned($config))throw new BookingTelegramFailure('route_mismatch');
     // Do not continue delivering if the group has been made public.
     $chat=bookingTelegramCall($config,'getChat',['chat_id'=>$config['chat']]);
     if(!bookingTelegramPrivateGroup($config,$chat))throw new BookingTelegramFailure('not_private');
