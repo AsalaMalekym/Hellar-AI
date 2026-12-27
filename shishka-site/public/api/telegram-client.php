@@ -82,6 +82,15 @@ function bookingTelegramPinned(array $config):bool{
 
 function bookingTelegramCheck(array $config):void{
     $target=['chat_id'=>$config['chat']];
+    if(!bookingTelegramPinned($config)){
+        // A read of the bot's own membership can succeed on an inactive basic
+        // group. getChatMemberCount also reports a migrated destination.
+        try{telegramRequest($config,'getChatMemberCount',$target);}
+        catch(BookingTelegramFailure $e){
+            if($e->getMessage()!=='forbidden')throw $e;
+        }
+        throw new BookingTelegramFailure('route_mismatch');
+    }
     $chat=bookingTelegramCall($config,'getChat',$target);
     if(!bookingTelegramPrivateGroup($config,$chat))throw new BookingTelegramFailure('not_private');
     $bot=(int)explode(':',$config['token'])[0];
@@ -92,7 +101,6 @@ function bookingTelegramCheck(array $config):void{
        ($role==='restricted'&&(empty($member['is_member'])||empty($member['can_send_messages'])))||
        ($role==='member'&&isset($chat['permissions'])&&empty($chat['permissions']['can_send_messages'])))
         throw new BookingTelegramFailure('forbidden');
-    if(!bookingTelegramPinned($config))throw new BookingTelegramFailure('route_mismatch');
 }
 
 function sendBookingTelegram(array $config,string $text):bool{
