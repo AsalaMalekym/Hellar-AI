@@ -28,19 +28,6 @@ def check_reply(status, headers, expected):
         raise RuntimeError(f"Venue notifications not confirmed (HTTP {status}, Telegram {state}).")
 
 
-# Do not replay older staff alerts during the staged cutover. The public
-# deployment itself also runs this client after all PHP files are in place.
-if os.environ.get("GITHUB_ACTIONS") == "true" and time.time() < 1798394400:
-    import json
-    with urlopen(f"https://shishka.shop/shishka-health.json?check={time.time_ns()}", timeout=12) as receipt:
-        revision = json.load(receipt)["revision"]
-    if revision in {
-        "32c832ec509458013f88338043fc0a9a479b6d92",
-        "b3a0c149cd1bbe91635c6eafd97394bc8c2d24b6",
-    }:
-        print("Deferring the staff queue until visit expiry checks are published.")
-        sys.exit(0)
-
 spec = importlib.util.spec_from_file_location("stock_delivery", Path(__file__).with_name("publish-stock.py"))
 delivery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(delivery)

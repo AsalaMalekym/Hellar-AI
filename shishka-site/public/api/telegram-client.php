@@ -51,14 +51,25 @@ function telegramRequest(array $config,string $method,array $params=[]){
     if(!bookingTelegramValid($config)||!in_array($method,['getMe','getChat','sendMessage','editMessageText','answerCallbackQuery','getChatAdministrators','getChatMember','pinChatMessage','getChatMemberCount','setMyDescription','setMyShortDescription','setMyCommands','setWebhook','getWebhookInfo'],true))throw new InvalidArgumentException();
     // Never log a request URL, response body, exception or trace containing bot credentials.
     $endpoint='https://api.telegram.org/bot'.$config['token'].'/'.$method;
-    $ch=curl_init($endpoint);
-    if(!$ch||!curl_setopt_array($ch,[
-        CURLOPT_RETURNTRANSFER=>true,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
-        CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>10,
+    // Reuse connections only for lookups. On a reused connection libcurl can
+    // transparently replay a POST when the peer drops the response.
+    $lookup=in_array($method,['getMe','getChat','getChatMember','getChatMemberCount'],true);
+    static $ch=null;
+    if(!$ch)$ch=curl_init($endpoint);
+    if(!$ch)throw new BookingTelegramFailure('network');
+    curl_reset($ch);
+    if(!curl_setopt_array($ch,[
+        CURLOPT_URL=>$endpoint,CURLOPT_RETURNTRANSFER=>true,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
+        CURLOPT_FRESH_CONNECT=>!$lookup,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>10,
         CURLOPT_HTTPHEADER=>['Content-Type: application/json'],
         CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode((object)$params,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)
     ]))throw new BookingTelegramFailure('network');
     $raw=curl_exec($ch);
+    // Retry transport failures of read-only lookups once. A lost send receipt
+    // is never grounds to issue a second sendMessage in the same attempt.
+    if($raw===false&&$lookup){
+        $raw=curl_exec($ch);
+    }
     return telegramResponse((int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE),$raw);
 }
 
