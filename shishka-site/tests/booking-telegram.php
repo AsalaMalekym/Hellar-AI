@@ -15,6 +15,25 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
     assert(!bookingTelegramPrivateGroup($cfg,['id'=>-1234567,'type'=>'channel']));
     $row=['start_at'=>'2027-01-19 18:30','label'=>'Камин','guests'=>3,'name'=>'Private name','login'=>'guest@example.invalid','walk_in'=>null];
     assert(bookingTelegramConfig()===null);
+    assert(!bookingTelegramPinned($cfg));
+    assert(telegramResponse(200,'{"ok":true,"result":true}')===true);
+    foreach([0=>'network',400=>'rejected',401=>'unauthorized',403=>'forbidden',429=>'rate_limited',
+             502=>'unavailable',200=>'invalid_response'] as $code=>$reason){
+        try{
+            telegramResponse($code,json_encode(['ok'=>false,'description'=>'secret body','parameters'=>['retry_after'=>180]]));
+            throw new Exception('Expected Telegram failure');
+        }catch(BookingTelegramFailure $e){
+            assert($e->getMessage()===$reason);
+            assert($e->retryAfter===($code===429?180:0));
+        }
+    }
+    try{
+        telegramResponse(400,'{"ok":false,"parameters":{"migrate_to_chat_id":-12345678}}');
+        throw new Exception('Expected migration notice');
+    }catch(BookingTelegramFailure $e){
+        assert($e->getMessage()==='migrated'&&$e->migration==='-12345678');
+    }
+    assert(deliverBookingTelegram(null,$status)===0&&$status==='configuration_missing');
     queueBookingTelegram('Новая бронь',parseDate('2027-01-19'),$row);
     bookingTelegramTable();
     $size=static function(){return (int)query('SELECT count(*) FROM booking_telegram')->fetchColumn();};
@@ -24,7 +43,15 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
     $previousDnt=$_SERVER['HTTP_DNT']??null;
     $_SERVER['HTTP_DNT']='1';
     try{
-        file_put_contents($file,json_encode($cfg));
+        query("INSERT INTO venue_settings VALUES('guest_bot_version','fixture')");
+        try{
+            queueBookingTelegram('Новая бронь',parseDate('2027-01-19'),$row);
+            assert($size()===1 && deliverBookingTelegram(null,$status)===0 && $status==='configuration_missing');
+            file_put_contents($file,'{}');
+            assert(deliverBookingTelegram(null,$status)===false && $status==='configuration_invalid' && $size()===1);
+            file_put_contents($file,json_encode($cfg));
+            assert(deliverBookingTelegram(static function(){return true;},$status)===1 && $status==='ok');
+        }finally{query("DELETE FROM venue_settings WHERE k='guest_bot_version'");}
         try{
             transaction(static function()use($row){queueBookingMail('fixture','Новая бронь',$row);throw new LogicException('rollback');});
             throw new Exception('Expected rollback');
@@ -38,7 +65,7 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
         });
         assert($size()===3);
         assert((int)query('SELECT count(*) FROM booking_mail')->fetchColumn()===(int)$mailCount+3);
-        assert(deliverBookingTelegram(static function(){return false;})===false);
+        assert(deliverBookingTelegram(static function(){return false;},$status)===false && $status==='failed');
         assert($size()===3);
         $received=[];
         $send=static function($settings,$body)use(&$received,$cfg){
@@ -46,9 +73,15 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
             $received[]=$body;
             return true;
         };
-        assert(deliverBookingTelegram($send)===0 && !$received);
+        assert(deliverBookingTelegram($send,$status)===0 && !$received && $status==='pending');
         query('UPDATE booking_telegram SET retry_at=0');
-        assert(deliverBookingTelegram($send)===3 && $size()===0);
+        $now=time();
+        $limited=static function(){throw new BookingTelegramFailure('rate_limited',300);};
+        assert(deliverBookingTelegram($limited,$status)===false && $status==='rate_limited');
+        assert((int)one('SELECT retry_at FROM booking_telegram ORDER BY id LIMIT 1')['retry_at']>=$now+300);
+        assert(deliverBookingTelegram($send,$status)===0 && !$received && $status==='pending' && $size()===3);
+        query('UPDATE booking_telegram SET retry_at=0');
+        assert(deliverBookingTelegram($send,$status)===3 && $size()===0 && $status==='ok');
         assert(deliverBookingTelegram($send)===0);
         assert(strpos($received[0],'Новая бронь')!==false && strpos($received[0],'Камин')!==false);
         assert(strpos($received[0],'19.01.2027 · 18:30 МСК')!==false);

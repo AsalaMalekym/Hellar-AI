@@ -38,10 +38,14 @@ function queueBookingMail($id,$event,$row=null){
     }
     if(PHP_SAPI==='cli')return;
     register_shutdown_function(static function(){
+        ignore_user_abort(true);
         if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
         if(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
-        try{deliverBookingMail();}catch(Throwable $e){error_log('Booking notification deferred');}
-        if(function_exists('deliverBookingTelegram'))deliverBookingTelegram();
+        // Run staff alerts before a slow mail provider can exhaust the request budget.
+        try{if(function_exists('deliverBookingTelegram'))deliverBookingTelegram();}
+        finally{
+            try{deliverBookingMail();}catch(Throwable $e){error_log('Booking notification deferred');}
+        }
     });
 }
 function bookingMailDetails($id){

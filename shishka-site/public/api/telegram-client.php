@@ -21,18 +21,50 @@ function bookingTelegramConfig():?array{
     return $config;
 }
 
+// No Telegram descriptions, request URLs or response bodies in exceptions or logs.
+final class BookingTelegramFailure extends RuntimeException{
+    public $retryAfter;
+    public $migration;
+    public function __construct(string $reason,int $retryAfter=0,?string $migration=null){
+        parent::__construct($reason);
+        $this->retryAfter=$retryAfter;
+        $this->migration=$migration;
+    }
+}
+
+function telegramResponse(int $status,$raw){
+    if(!is_string($raw)||$status===0)throw new BookingTelegramFailure('network');
+    $data=json_decode($raw,true,64,JSON_BIGINT_AS_STRING);
+    if($status===200&&($data['ok']??null)===true&&isset($data['result']))return $data['result'];
+    $params=$data['parameters']??[];
+    $moved=(string)($params['migrate_to_chat_id']??'');
+    if(preg_match('/^-[1-9][0-9]{4,15}$/D',$moved))throw new BookingTelegramFailure('migrated',0,$moved);
+    $code=(int)($data['error_code']??$status);
+    if($code===429)throw new BookingTelegramFailure('rate_limited',max(1,(int)($params['retry_after']??90)));
+    if($code===401)throw new BookingTelegramFailure('unauthorized');
+    if($code===403)throw new BookingTelegramFailure('forbidden');
+    if($code===400)throw new BookingTelegramFailure('rejected');
+    throw new BookingTelegramFailure($code>=500?'unavailable':'invalid_response');
+}
+
 function telegramRequest(array $config,string $method,array $params=[]){
     if(!bookingTelegramValid($config)||!in_array($method,['getMe','getChat','sendMessage','editMessageText','answerCallbackQuery','getChatAdministrators','getChatMember','pinChatMessage','getChatMemberCount','setMyDescription','setMyShortDescription','setMyCommands','setWebhook','getWebhookInfo'],true))throw new InvalidArgumentException();
     // Never log a request URL, response body, exception or trace containing bot credentials.
     $endpoint='https://api.telegram.org/bot'.$config['token'].'/'.$method;
-    $response=remoteJson($endpoint,$params?:null);
-    if(($response['ok']??null)!==true||!isset($response['result']))throw new RuntimeException('Delivery not confirmed');
-    return $response['result'];
+    $ch=curl_init($endpoint);
+    if(!$ch||!curl_setopt_array($ch,[
+        CURLOPT_RETURNTRANSFER=>true,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
+        CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>10,
+        CURLOPT_HTTPHEADER=>['Content-Type: application/json'],
+        CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode((object)$params,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)
+    ]))throw new BookingTelegramFailure('network');
+    $raw=curl_exec($ch);
+    return telegramResponse((int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE),$raw);
 }
 
 function bookingTelegramCall(array $config,string $method,array $params):array{
     $result=telegramRequest($config,$method,$params);
-    if(!is_array($result))throw new RuntimeException('Unexpected Telegram reply');
+    if(!is_array($result))throw new BookingTelegramFailure('invalid_response');
     return $result;
 }
 
@@ -42,10 +74,31 @@ function bookingTelegramPrivateGroup(array $config,array $chat):bool{
         && empty($chat['username']) && empty($chat['active_usernames']);
 }
 
+// Same bot and upgraded private staff group verified during initial setup.
+function bookingTelegramPinned(array $config):bool{
+    $bot=explode(':',$config['token'])[0];
+    return hash_equals('170e2b29999cdfe3fd2c0b1b63e97dd3282f20bffb53c688615f1d61c7387aa6',hash('sha256',$bot.':'.$config['chat']));
+}
+
+function bookingTelegramCheck(array $config):void{
+    $target=['chat_id'=>$config['chat']];
+    $chat=bookingTelegramCall($config,'getChat',$target);
+    if(!bookingTelegramPrivateGroup($config,$chat))throw new BookingTelegramFailure('not_private');
+    $bot=(int)explode(':',$config['token'])[0];
+    $member=bookingTelegramCall($config,'getChatMember',$target+['user_id'=>$bot]);
+    $role=$member['status']??'';
+    if(($member['user']['id']??null)!==$bot||empty($member['user']['is_bot'])||
+       !in_array($role,['administrator','member','restricted'],true)||
+       ($role==='restricted'&&(empty($member['is_member'])||empty($member['can_send_messages'])))||
+       ($role==='member'&&isset($chat['permissions'])&&empty($chat['permissions']['can_send_messages'])))
+        throw new BookingTelegramFailure('forbidden');
+    if(!bookingTelegramPinned($config))throw new BookingTelegramFailure('route_mismatch');
+}
+
 function sendBookingTelegram(array $config,string $text):bool{
     // Do not continue delivering if the group has been made public.
     $chat=bookingTelegramCall($config,'getChat',['chat_id'=>$config['chat']]);
-    if(!bookingTelegramPrivateGroup($config,$chat))return false;
+    if(!bookingTelegramPrivateGroup($config,$chat))throw new BookingTelegramFailure('not_private');
     $message=bookingTelegramCall($config,'sendMessage',[
         'chat_id'=>$config['chat'],'text'=>$text,'protect_content'=>true,
         'link_preview_options'=>['is_disabled'=>true]

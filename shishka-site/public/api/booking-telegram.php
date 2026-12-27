@@ -11,7 +11,9 @@ function bookingTelegramTable(){
 
 // Only use a known table label. Free-form labels and notes can contain contact details.
 function queueBookingTelegram(string $event,DateTimeImmutable $when,array $row){
-    if(!empty($row['walk_in']) || !bookingTelegramConfig())return;
+    if(!empty($row['walk_in']))return;
+    // Never lose the event when credentials temporarily disappear on a configured site.
+    if(!one("SELECT 1 FROM venue_settings WHERE k='guest_bot_version'")&&!bookingTelegramConfig())return;
     $table=roomLayout()[bookingTableKey($row['label'])]['label']??'уточнить в админке';
     $guests=empty($row['guests'])?'не указано':(int)$row['guests'];
     $icon=['Новая бронь'=>'🟢','Бронь изменена'=>'🟡','Бронь отменена'=>'🔴'][$event]??'🔔';
@@ -26,11 +28,17 @@ function queueBookingTelegram(string $event,DateTimeImmutable $when,array $row){
     query('INSERT INTO booking_telegram(body,created) VALUES(?,?)',[$body,time()]);
 }
 
-function deliverBookingTelegram($send='sendBookingTelegram'){
+// Return the previous count/false contract for the guest-facing callers. The
+// authenticated dispatcher also gets an explicit status, including a leased head.
+function deliverBookingTelegram($send='sendBookingTelegram',&$status=null,bool $monitor=false){
+    $status='failed';
+    $job=null;
     try{
-        $config=bookingTelegramConfig();
-        if(!$config)return 0;
+        try{$config=bookingTelegramConfig();}
+        catch(Throwable $e){$status='configuration_invalid';return false;}
+        if(!$config){$status='configuration_missing';return 0;}
         bookingTelegramTable();
+        if($monitor)bookingTelegramCheck($config);
         $count=0;
         while($count<10){
             // Lease only the head so a change or cancellation cannot overtake its booking.
@@ -45,9 +53,17 @@ function deliverBookingTelegram($send='sendBookingTelegram'){
             query('DELETE FROM booking_telegram WHERE id=?',[$job['id']]);
             ++$count;
         }
+        $status=one('SELECT 1 FROM booking_telegram LIMIT 1')?'pending':'ok';
         return $count;
     }catch(Throwable $e){
-        error_log('Booking Telegram pending retry');
+        if($e instanceof BookingTelegramFailure){
+            $status=$e->getMessage();
+            if($job&&$e->retryAfter>0){
+                try{query('UPDATE booking_telegram SET retry_at=max(retry_at,CAST(? AS INTEGER)) WHERE id=?',[time()+$e->retryAfter,$job['id']]);}
+                catch(Throwable $ignored){$status='failed';}
+            }
+        }
+        error_log('Booking Telegram pending retry: '.$status);
         return false;
     }
 }
