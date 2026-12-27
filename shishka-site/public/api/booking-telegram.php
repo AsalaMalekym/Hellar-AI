@@ -7,6 +7,46 @@ function bookingTelegramTable(){
     db()->exec('CREATE TABLE IF NOT EXISTS booking_telegram(
         id INTEGER PRIMARY KEY AUTOINCREMENT,body TEXT NOT NULL,
         created INTEGER NOT NULL,retry_at INTEGER NOT NULL DEFAULT 0)');
+    // Keep the original payload in private storage. No destructive schema migration.
+    db()->exec('CREATE TABLE IF NOT EXISTS booking_telegram_visit(
+        job INTEGER PRIMARY KEY REFERENCES booking_telegram(id) ON DELETE CASCADE,
+        booking TEXT,until_at INTEGER NOT NULL,archived_at INTEGER)');
+}
+
+function bookingTelegramStamp(string $value,string $format):int{
+    $stamp=DateTimeImmutable::createFromFormat('!'.$format,$value,new DateTimeZone('Europe/Moscow'));
+    return $stamp&&$stamp->format($format)===$value?$stamp->getTimestamp():0;
+}
+
+function bookingTelegramLegacyUntil(string $body):int{
+    // Older entries only have the visit's start in the second line, in Moscow time.
+    $line=explode("\n",$body,3)[1]??'';
+    if(!preg_match('/^(\d\d\.\d\d\.\d{4}) · (\d\d:\d\d) МСК$/uD',$line,$m))return 0;
+    return bookingTelegramStamp($m[1].' '.$m[2],'d.m.Y H:i');
+}
+
+function pendingBookingTelegram(){
+    return one('SELECT t.id,t.body,t.retry_at,v.until_at,s.ended_at FROM booking_telegram t
+        LEFT JOIN booking_telegram_visit v ON v.job=t.id LEFT JOIN visit_state s ON s.booking=v.booking
+        WHERE v.archived_at IS NULL ORDER BY t.id LIMIT 1');
+}
+
+function claimBookingTelegram(){
+    // Called in a write transaction. Archived heads never block newer bookings.
+    while($row=pendingBookingTelegram()){
+        $now=time();
+        $until=$row['until_at']===null?bookingTelegramLegacyUntil($row['body']):(int)$row['until_at'];
+        if($row['ended_at']!==null)$until=min($until,bookingTelegramStamp($row['ended_at'],'Y-m-d H:i'));
+        if($until<=$now){
+            query('INSERT INTO booking_telegram_visit(job,until_at,archived_at) VALUES(?,?,?)
+                ON CONFLICT(job) DO UPDATE SET archived_at=excluded.archived_at',[$row['id'],$until,$now]);
+            continue;
+        }
+        if((int)$row['retry_at']>$now)return null;
+        query('UPDATE booking_telegram SET retry_at=? WHERE id=?',[$now+90,$row['id']]);
+        return $row;
+    }
+    return null;
 }
 
 // Only use a known table label. Free-form labels and notes can contain contact details.
@@ -26,6 +66,9 @@ function queueBookingTelegram(string $event,DateTimeImmutable $when,array $row){
     ]);
     bookingTelegramTable();
     query('INSERT INTO booking_telegram(body,created) VALUES(?,?)',[$body,time()]);
+    $until=isset($row['end_at'])?bookingTelegramStamp($row['end_at'],'Y-m-d H:i'):$when->getTimestamp();
+    query('INSERT INTO booking_telegram_visit(job,booking,until_at) VALUES(?,?,?)',
+        [db()->lastInsertId(),$row['id']??null,$until]);
 }
 
 // Return the previous count/false contract for the guest-facing callers. The
@@ -42,18 +85,13 @@ function deliverBookingTelegram($send='sendBookingTelegram',&$status=null,bool $
         $count=0;
         while($count<10){
             // Lease only the head so a change or cancellation cannot overtake its booking.
-            $job=transaction(static function(){
-                $row=one('SELECT id,body,retry_at FROM booking_telegram ORDER BY id LIMIT 1');
-                if(!$row || (int)$row['retry_at']>time())return null;
-                query('UPDATE booking_telegram SET retry_at=? WHERE id=?',[time()+90,$row['id']]);
-                return $row;
-            });
+            $job=transaction('claimBookingTelegram');
             if(!$job)break;
             if(!$send($config,$job['body']))throw new RuntimeException();
             query('DELETE FROM booking_telegram WHERE id=?',[$job['id']]);
             ++$count;
         }
-        $status=one('SELECT 1 FROM booking_telegram LIMIT 1')?'pending':'ok';
+        $status=pendingBookingTelegram()?'pending':'ok';
         return $count;
     }catch(Throwable $e){
         if($e instanceof BookingTelegramFailure){

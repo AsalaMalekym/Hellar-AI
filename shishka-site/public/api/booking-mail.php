@@ -49,7 +49,7 @@ function queueBookingMail($id,$event,$row=null){
     });
 }
 function bookingMailDetails($id){
-    return one('SELECT b.label,b.start_at,d.guests,u.name,u.login,w.booking AS walk_in FROM bookings b
+    return one('SELECT b.id,b.label,b.start_at,b.end_at,d.guests,u.name,u.login,w.booking AS walk_in FROM bookings b
         LEFT JOIN booking_details d ON d.booking_id=b.id LEFT JOIN users u ON u.id=d.owner
         LEFT JOIN walk_ins w ON w.booking=b.id WHERE b.id=?',[$id]);
 }

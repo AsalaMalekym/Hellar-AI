@@ -13,7 +13,8 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
     assert(!bookingTelegramPrivateGroup($cfg,$private+['username'=>'public']));
     assert(!bookingTelegramPrivateGroup($cfg,['id'=>-9876543,'type'=>'group']));
     assert(!bookingTelegramPrivateGroup($cfg,['id'=>-1234567,'type'=>'channel']));
-    $row=['start_at'=>'2027-01-19 18:30','label'=>'Камин','guests'=>3,'name'=>'Private name','login'=>'guest@example.invalid','walk_in'=>null];
+    $fixtureDate=venueNow()->modify('+32 days')->format('Y-m-d');
+    $row=['start_at'=>$fixtureDate.' 18:30','label'=>'Камин','guests'=>3,'name'=>'Private name','login'=>'guest@example.invalid','walk_in'=>null];
     assert(bookingTelegramConfig()===null);
     assert(!bookingTelegramPinned($cfg));
     assert(telegramResponse(200,'{"ok":true,"result":true}')===true);
@@ -34,7 +35,7 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
         assert($e->getMessage()==='migrated'&&$e->migration==='-12345678');
     }
     assert(deliverBookingTelegram(null,$status)===0&&$status==='configuration_missing');
-    queueBookingTelegram('Новая бронь',parseDate('2027-01-19'),$row);
+    queueBookingTelegram('Новая бронь',parseDate($fixtureDate),$row);
     bookingTelegramTable();
     $size=static function(){return (int)query('SELECT count(*) FROM booking_telegram')->fetchColumn();};
     assert($size()===0);
@@ -45,7 +46,7 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
     try{
         query("INSERT INTO venue_settings VALUES('guest_bot_version','fixture')");
         try{
-            queueBookingTelegram('Новая бронь',parseDate('2027-01-19'),$row);
+            queueBookingTelegram('Новая бронь',parseDate($fixtureDate),$row);
             assert($size()===1 && deliverBookingTelegram(null,$status)===0 && $status==='configuration_missing');
             file_put_contents($file,'{}');
             assert(deliverBookingTelegram(null,$status)===false && $status==='configuration_invalid' && $size()===1);
@@ -84,7 +85,7 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
         assert(deliverBookingTelegram($send,$status)===3 && $size()===0 && $status==='ok');
         assert(deliverBookingTelegram($send)===0);
         assert(strpos($received[0],'Новая бронь')!==false && strpos($received[0],'Камин')!==false);
-        assert(strpos($received[0],'19.01.2027 · 18:30 МСК')!==false);
+        assert(strpos($received[0],parseDate($fixtureDate)->format('d.m.Y').' · 18:30 МСК')!==false);
         assert(strpos($received[1],'Бронь изменена')!==false && strpos($received[1],'Гостей — 4')!==false);
         assert(strpos($received[2],'Бронь отменена')!==false);
         foreach($received as $body)assert(strpos($body,'Логин на сайте — guest@example.invalid')!==false);
@@ -93,6 +94,31 @@ if(PHP_SAPI!=='cli'||!defined('SHISHKA_API')||!getenv('SHISHKA_PRIVATE_DIR'))exi
         assert(bookingGuestLogin(['login'=>'tg:7654321','name'=>'Private'])==='Telegram ID 7654321');
         assert(bookingGuestLogin(['login'=>'tg:7654321','name'=>'Telegram ID 7654321'])==='Telegram ID 7654321');
         assert(bookingGuestLogin(['login'=>"a@example.com\nPrivate"])==='Логин не указан');
+
+        // A retry can straddle Moscow midnight. Filter by the visit, not by enqueue time.
+        $now=venueNow();
+        $past=$now->modify('-1 day');
+        $future=$now->modify('+1 day');
+        $legacy=static function($when){
+            $body="🔔 Изменение\n".$when->format('d.m.Y · H:i')." МСК\nСтол — Камин";
+            query('INSERT INTO booking_telegram(body,created) VALUES(?,?)',[$body,time()-172800]);
+        };
+        $legacy($past);
+        $pastId=(int)db()->lastInsertId();
+        query('UPDATE booking_telegram SET retry_at=? WHERE id=?',[time()+3600,$pastId]);
+        $legacy($future);
+        queueBookingTelegram('Новая бронь',$past,$row+['end_at'=>$past->modify('+1 hour')->format('Y-m-d H:i')]);
+        queueBookingTelegram('Новая бронь',$now->modify('-15 minutes'),$row+['end_at'=>$now->modify('+35 minutes')->format('Y-m-d H:i')]);
+        $received=[];
+        assert(deliverBookingTelegram($send,$status)===2 && $status==='ok');
+        assert(strpos($received[0],$future->format('d.m.Y'))!==false);
+        assert(strpos($received[1],$now->modify('-15 minutes')->format('d.m.Y · H:i'))!==false);
+        assert(pendingBookingTelegram()===null && $size()===2);
+        assert((int)one('SELECT count(*) AS n FROM booking_telegram_visit WHERE archived_at IS NOT NULL')['n']===2);
+        assert(deliverBookingTelegram($send,$status)===0 && count($received)===2);
+        assert(bookingTelegramLegacyUntil("Bad\n31.02.2098 · 16:00 МСК\n")==0);
+        query('DELETE FROM booking_telegram WHERE id>=?',[$pastId]);
+        assert($size()===0);
 
         // Use the real reservation transaction, including admin edits and a stale cancellation.
         $actor=['id'=>'tg:7654321'];
